@@ -1,0 +1,192 @@
+# 透镜 GEO · 本地运行说明（RUN.md）
+
+本文档说明如何在一台**未配置过的 Windows 机器**上，从零把项目跑起来。
+按顺序执行即可，不依赖任何外部服务（数据库会由脚本自动创建）。
+
+---
+
+## 一、环境要求
+
+| 依赖 | 版本要求 | 用途 | 校验命令 |
+|---|---|---|---|
+| JDK | **21 或以上**（实测 25.0.2 可用） | 编译运行后端 | `java -version` |
+| Maven | 3.9 或以上 | 拉依赖、启动 Spring Boot | `mvn -v` |
+| Node.js | 18 或以上（实测可用） | 构建 Vue 前端 | `node -v` |
+| PostgreSQL | 17（本机路径需指向其 `bin`） | 数据存储 | `psql --version` |
+
+> Node.js **只用于构建前端**。仓库里已包含构建产物（`server/src/main/resources/static/`），
+> 所以即使不装 Node，只跑后端也能正常打开页面。脚本检测到 Node 时会自动重新构建。
+
+---
+
+## 二、目录结构
+
+```
+QMZY/
+├── start-server.cmd          ← Windows 下双击这个（普通演示模式，端口 8080）
+├── start-defense.cmd         ← 答辩/精简模式（端口 8082，隐藏样例功能页）
+├── start-demo.ps1            ← 脚本本体，PowerShell 入口
+├── server/                   Spring Boot 后端
+│   ├── pom.xml
+│   └── src/main/java/com/geodemo/...
+├── web/                      Vue 3 + Vite 前端
+│   ├── package.json
+│   └── src/{views,components,store.js,api.js,router.js}
+├── db/
+│   ├── demo-dump.sql         普通演示库备份（PostgreSQL 文本格式）
+│   ├── demo-dump-defense.sql 答辩库备份
+│   └── restore-demo-db.ps1   一键还原脚本
+├── VIDEO_SCRIPT.md           演示视频讲解脚本
+└── DEMO.md / README.md       演示动线与项目说明
+```
+
+---
+
+## 三、最快启动方式（推荐）
+
+### 3.1 准备 PostgreSQL
+
+脚本需要一个 PostgreSQL 的 `bin` 目录来**自建**演示实例（端口 15432，不影响你系统里已有的
+PostgreSQL 实例）。它会按以下顺序寻找：
+
+1. 环境变量 `GEO_PG_BIN` 指向的目录
+2. `PATH` 里的 `pg_ctl.exe`
+3. 常见安装位置（`D:\PostgreSQL17\bin`、`C:\Program Files\PostgreSQL\*\bin` 等）
+
+若都找不到，手动指定：
+
+```powershell
+$env:GEO_PG_BIN = "D:\PostgreSQL17\bin"
+```
+
+### 3.2 启动
+
+双击 **`start-server.cmd`**（普通模式）或 **`start-defense.cmd`**（答辩模式）。
+
+首次启动会做三件事，**请耐心等待 1~3 分钟**：
+
+1. 在 `%USERPROFILE%\QMZY-GEO\postgres-data` 初始化一个独立 PostgreSQL 实例（端口 **15432**）
+2. 执行 `npm install` + `npm run build` 构建前端
+3. Maven 拉依赖、编译并启动 Spring Boot
+
+看到这两行就算成功：
+
+```
+演示数据库已就绪。数据目录 C:\Users\26501\QMZY-GEO\postgres-data
+Started GeoDemoApplication in 4.x seconds
+```
+
+然后浏览器打开 **`http://127.0.0.1:8080`**（答辩模式为 **8082**）。
+
+### 3.3 停止
+
+**在启动窗口里按 `Ctrl + C`**。不要用任务管理器强杀 Java 进程 —— 强杀会导致 PostgreSQL 实例
+进入崩溃恢复状态，下次启动需要额外的 30 秒以上恢复时间。
+
+---
+
+## 四、账号
+
+启动脚本会自动创建两个演示账号（通过 `GEO_DEMO_ACCOUNTS=true` 开关控制）：
+
+| 角色 | 账号 | 密码 | 权限范围 |
+|---|---|---|---|
+| 品牌运营 | `operator` | `GeoOperator2026!` | 全部品牌；采集、审核、发稿、配引擎密钥、积分 |
+| 内容编辑 | `editor` | `GeoEditor2026!` | 仅授权品牌；写稿、保存、送审，**看不到发稿入口** |
+
+权限由后端接口强制，不是前端隐藏按钮 —— 用 `editor` 直接请求 `/api/orders` 会返回 **403**。
+
+---
+
+## 五、还原演示数据库（可选）
+
+想得到与提交材料一致的演示数据（品牌、竞品集、监控问题、真实采集回答、资料库条目、积分流水）：
+
+```powershell
+# 1) 先起数据库（只起数据库，不起后端）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start-demo.ps1 -DatabaseOnly
+
+# 2) 还原（脚本会提示输入数据库密码）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\db\restore-demo-db.ps1
+```
+
+密码是 `%USERPROFILE%\QMZY-GEO\postgres.local` 里记录的值，脚本会自动读取并回填。
+
+> 说明：备份文件里**不含任何 API Key**，真实采集需要自行配置密钥（见下一节）。
+
+---
+
+## 六、配置真实引擎密钥（可选）
+
+不配密钥也能完整体验：系统会自动生成演示样本，页面上明确标注「演示样本」。
+
+要接真实引擎：
+
+1. 登录 `operator`，进入任意品牌工作台的 **引擎接入配置**
+2. 粘贴 API Key → **保存**（输入框会立即清空，接口只返回掩码，如 `sk-…3f2a`）
+3. 点 **测试连通**，确认返回成功
+4. 回到 **中立监测** 点「采集」，系统会真实调用该引擎
+
+密钥保存在**当前用户目录**下：`%USERPROFILE%\.geodemo\engine-keys.properties`，
+**不进入仓库、不写入日志**，换机器需要重新配置。
+
+已适配 OpenAI 兼容协议，可接入 DeepSeek、通义千问、智谱等。
+注意：**只有开启了联网检索的引擎才会带回引用信源**，不联网的引擎采集后引用数为 0。
+
+---
+
+## 七、常见问题
+
+### Q1. 启动报 `pg_ctl: server did not start in time`
+
+PostgreSQL 上次非正常退出时，实例需要做崩溃恢复 + fsync 同步整个数据目录，在 Windows 上
+可能超过 30 秒。脚本已把等待上限设为 300 秒，若仍失败：
+
+```powershell
+# 清理残留的 pid 文件后重试
+Remove-Item "$env:USERPROFILE\QMZY-GEO\postgres-data\postmaster.pid" -Force -ErrorAction SilentlyContinue
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start-demo.ps1 -DatabaseOnly
+```
+
+### Q2. 提示 `another server might be running`
+
+同样是残留 `postmaster.pid`。脚本会自动检测并清理（见 Q1）。
+
+### Q3. 端口 8080 / 8082 被占用
+
+```powershell
+Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object OwningProcess
+# 确认是自己的进程后再停
+Stop-Process -Id <PID>
+```
+
+### Q4. 页面打开了但数据是空的
+
+说明当前是**未配置密钥、无演示样本**的状态。用第五节还原演示库，或直接点「立即采集」。
+
+### Q5. 前端样式错乱 / 白屏
+
+浏览器缓存了旧的构建产物，按 `Ctrl + F5` 强制刷新。
+
+### Q6. 想从零重建数据库
+
+```powershell
+# 停掉服务后，删掉数据目录即可，脚本会自动重建并重新灌入种子数据
+Remove-Item "$env:USERPROFILE\QMZY-GEO\postgres-data" -Recurse -Force
+```
+
+> 注意：这条命令会**清空该实例内的全部数据**，其中包含真实采集的回答。请先确认已导出备份。
+
+---
+
+## 八、端口与数据位置速查
+
+| 项 | 位置 / 端口 |
+|---|---|
+| 演示数据库端口 | 15432（与系统 PostgreSQL 互不干扰） |
+| 数据目录 | `%USERPROFILE%\QMZY-GEO\postgres-data` |
+| 数据库密码 | `%USERPROFILE%\QMZY-GEO\postgres.local` |
+| 引擎密钥 | `%USERPROFILE%\.geodemo\engine-keys.properties` |
+| 应用日志 | 启动窗口内输出（Spring Boot 标准输出） |
+| 数据库日志 | `%USERPROFILE%\QMZY-GEO\postgres.log` |
+| 答辩库名 | `qmzy_defense`（普通模式用 `postgres`） |

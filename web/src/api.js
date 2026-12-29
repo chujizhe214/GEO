@@ -1,7 +1,7 @@
 /* 与后端交互的唯一出口。CSRF 由会话接口下发，非 GET 请求自动携带。 */
 export const API = {
-  /* file:// 直接打开即离线演示；Vite 构建后可用 ?demo=1 在无后端时预览 */
-  localDemo: location.protocol === 'file:' || new URLSearchParams(location.search).get('demo') === '1',
+  // 正式入口只接入后端，连接失败不加载样例。
+  localDemo: false,
   csrf: null,
   onUnauthorized: null
 }

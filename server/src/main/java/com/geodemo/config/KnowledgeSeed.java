@@ -7,6 +7,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+@org.springframework.context.annotation.Profile("!real")
 @Component
 @Order(15)
 public class KnowledgeSeed implements CommandLineRunner {

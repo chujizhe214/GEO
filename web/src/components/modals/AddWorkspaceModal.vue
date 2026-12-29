@@ -4,7 +4,7 @@ import { createBrand } from '@/store'
 import { closeModal, toast } from '@/ui'
 import ModalShell from '../ModalShell.vue'
 
-const form = reactive({ name: '', industry: '', aliases: '', questions: '' })
+const form = reactive({ name: '', website: '', editor: '', industry: '', aliases: '', questions: '' })
 const busy = ref(false)
 
 async function create() {
@@ -15,6 +15,8 @@ async function create() {
     await createBrand({
       name,
       industry: form.industry.trim(),
+      website: form.website.trim(),
+      editor: form.editor.trim(),
       aliases: form.aliases.trim(),
       questions: form.questions.split('\n').map(line => line.trim()).filter(Boolean)
     })
@@ -34,6 +36,12 @@ async function create() {
       <input id="new-brand-name" v-model="form.name" class="input" maxlength="40" placeholder="例如 薇诺娜" autocomplete="off">
       <div class="form-help">回答里出现的品牌名会按这里识别提及，重名会被拒绝</div>
     </div>
+    <div class="form-group">
+      <label class="form-label" for="new-site">官网或产品目录（循证改写需要）</label>
+      <input id="new-site" v-model="form.website" class="input" type="url" placeholder="https://example.com/products/" maxlength="255">
+      <label class="form-label" for="new-editor">授权编辑账号（选填）</label>
+      <input id="new-editor" v-model="form.editor" class="input" placeholder="填写后授予该编辑此品牌的访问和写稿权限">
+    </div>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label" for="new-brand-industry">所属行业</label>
@@ -52,7 +60,7 @@ async function create() {
     </div>
     <div class="risk-card" style="border-left-color:var(--primary);background:var(--primary-soft)">
       <strong>独立数据空间</strong>
-      <p>新工作台的采集结果、稿件与工单与其他品牌隔离，授权只挂在当前账号下。</p>
+      <p>新工作台的采集结果、稿件与工单与其他品牌隔离，默认只授权给创建者，可同时指定编辑账号。</p>
     </div>
     <template #footer>
       <button class="button" type="button" @click="closeModal">取消</button>

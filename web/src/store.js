@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { API, apiCall } from './api'
 import { closeModal, toast } from './ui'
 import * as fixtures from './fixtures'
@@ -39,13 +39,15 @@ export const state = reactive({
   statsLoading: false,
   pending: false,
   workspaceRequest: 0,
+  researchDraft: null,
   searchQuery: ''
 })
 
+export const hasWorkspace = computed(() => !!state.brand && (state.online || state.demo))
 export const canOperate = () => state.demo || state.user?.role === 'OPERATOR'
 export const canEdit = () => state.demo || state.user?.role === 'EDITOR'
 
-const EDITOR_ROUTES = ['overview', 'monitoring', 'writing', 'agent']
+const EDITOR_ROUTES = ['home', 'overview', 'monitoring', 'writing', 'agent', 'autopilot', 'defense', 'quick', 'lab', 'bench', 'optimization', 'field', 'rewrite', 'strategy', 'tasks']
 export function routeAllowed(route) {
   if (state.defenseMode && ['commerce', 'diagnosis', 'workspaces'].includes(route)) return false
   return canOperate() || EDITOR_ROUTES.includes(route)
@@ -62,7 +64,7 @@ function normalizeChannels(list) {
     engines: Array.isArray(channel.engines)
       ? channel.engines
       : String(channel.engines || '').split(',').filter(Boolean),
-    auth: channel.auth || '演示资源'
+    auth: channel.auth || channel.type
   }))
 }
 
@@ -100,6 +102,9 @@ function reset() {
   state.demo = false
   state.defenseMode = false
   state.user = null
+  state.credits = null
+  state.researchDraft = null
+  state.searchQuery = ''
   state.brands = []
   state.brand = null
   state.channels = []
@@ -134,6 +139,7 @@ export async function bootstrap() {
       return
     }
     API.csrf = csrf
+    state.loginMessage = ''
     state.user = user
     state.online = true
     state.defenseMode = data.defenseMode === true
@@ -143,8 +149,8 @@ export async function bootstrap() {
     await loadCredits()
     await openBrand(state.brands[0])
   } catch (error) {
+    reset()
     state.ready = true
-    state.online = false
     state.loginMessage = error.status === 401 ? '' : '工作台连接失败，请检查后端与数据库后重试。'
   }
 }
@@ -167,10 +173,12 @@ export async function logout() {
   }
   reset()
   state.ready = true
-  state.loginMessage = '已退出登录'
+  state.loginMessage = ''
 }
 
 API.onUnauthorized = message => {
+  // An anonymous session check or rejected login has its own local error handling.
+  if (!state.online) return
   reset()
   state.ready = true
   state.loginMessage = message || ''
@@ -195,8 +203,8 @@ export async function openBrand(brand) {
     apiCall(`/api/articles${query}`),
     apiCall(`/api/questions${query}`),
     canOperate() ? apiCall(`/api/orders${query}`) : null,
-    apiCall(`/api/overview${query}`).catch(() => null),
-    apiCall(`/api/citations${query}`).catch(() => null),
+    apiCall(`/api/overview${query}&days=${daysOf(state.date)}`).catch(() => null),
+    apiCall(`/api/citations${query}&days=${daysOf(state.date)}`).catch(() => null),
     apiCall(`/api/responses${query}&limit=100`).catch(() => null)
   ])
   if (request !== state.workspaceRequest) return
@@ -234,7 +242,11 @@ export function estimateCost(questionCount) {
 export async function refreshOverview(silent = false) {
   if (!state.brand || state.demo) return
   try {
-    state.overview = await apiCall(`/api/overview?brandId=${state.brand.id}&days=${daysOf(state.date)}`)
+    const id = state.brand.id
+    const date = state.date
+    const next = await apiCall(`/api/overview?brandId=${id}&days=${daysOf(date)}`)
+    if (state.brand?.id !== id || state.date !== date) return
+    state.overview = next
     if (!silent) toast('指标已刷新')
   } catch (error) {
     if (!silent) toast(error.message, 'error')
@@ -246,9 +258,10 @@ export async function refreshSources(silent = false) {
   const query = `?brandId=${state.brand.id}`
   try {
     const [citationData, responseData] = await Promise.all([
-      apiCall(`/api/citations${query}`),
+      apiCall(`/api/citations${query}&days=${daysOf(state.date)}`),
       apiCall(`/api/responses${query}&limit=100`)
     ])
+    if (query !== `?brandId=${state.brand?.id}`) return
     state.citations = citationData
     state.responses = responseData
     if (!silent) toast('引用与回答数据已刷新')
@@ -263,7 +276,7 @@ export async function changeDate(range) {
     toast(`统计周期已切换为${range}（演示数据不随时间窗口变化）`)
     return
   }
-  await refreshOverview(false)
+  await Promise.all([refreshOverview(false), refreshSources(true)])
 }
 
 export async function loadBrandStats() {
@@ -313,7 +326,7 @@ export async function addCompetitor(payload) {
   }
   const brand = await apiCall('/api/brands', {
     method: 'POST',
-    body: JSON.stringify({ ...payload, competitor: true, questions: [] })
+    body: JSON.stringify({ ...payload, brandId: state.brand.id, competitor: true, questions: [] })
   })
   await refreshOverview(true)
   toast(`竞品「${brand.name}」已加入竞争格局比对`)
@@ -322,7 +335,7 @@ export async function addCompetitor(payload) {
 
 /* ---------------- 采集 ---------------- */
 
-export async function runCollect(questionId) {
+export async function runCollect(questionId, webSearch = false) {
   if (!state.brand) return
   if (state.demo) {
     toast('离线演示不调用真实引擎；从后端登录后可发起采集', 'error')
@@ -331,22 +344,28 @@ export async function runCollect(questionId) {
   const brandId = state.brand.id
   try {
     const engines = await apiCall('/api/engines')
-    const ready = engines.filter(engine => engine.configured)
+    const ready = webSearch
+      ? engines.filter(engine => engine.configured && engine.id === 'deepseek').map(() => ({ name: 'DeepSeek 联网' }))
+      : engines.filter(engine => engine.configured)
     if (!ready.length) {
       toast('还没有可用引擎，先在面板里填入密钥', 'error')
       return 'need-key'
     }
+    const count = questionId ? 1 : Math.min(3, state.questions.length)
+    if (!count) { toast('请先添加监控问题', 'error'); return }
+    if (!confirm(`将向 ${ready.map(e => e.name).join('、')} 提交${questionId ? '当前问题' : '前 ' + count + ' 个问题'}，共 ${ready.length * count} 次 API 调用，会产生模型费用和平台积分消耗。确认采集？`)) return
+    if (state.brand?.id !== brandId) return
     toast(`正在调用 ${ready.map(engine => engine.name).join('、')} 采集真实回答，请稍候…`)
     const report = await apiCall('/api/collect', {
       method: 'POST',
-      body: JSON.stringify({ brandId, limit: 3, questionIds: questionId ? [questionId] : undefined })
+      body: JSON.stringify({ brandId, engines: webSearch ? ['deepseek-web'] : undefined, limit: 3, questionIds: questionId ? [questionId] : undefined })
     })
     if (state.brand.id !== brandId) return
     const query = `?brandId=${brandId}`
     const [questions, overview, citationData, responseData] = await Promise.all([
       apiCall(`/api/questions${query}`),
-      apiCall(`/api/overview${query}`),
-      apiCall(`/api/citations${query}`),
+      apiCall(`/api/overview${query}&days=${daysOf(state.date)}`),
+      apiCall(`/api/citations${query}&days=${daysOf(state.date)}`),
       apiCall(`/api/responses${query}&limit=100`)
     ])
     if (state.brand.id !== brandId) return
@@ -398,7 +417,7 @@ export async function saveQuestions(texts) {
 
 export async function createArticle(title, agentLogId) {
   const brandId = state.brand?.id
-  if (!title) { toast('请输入稿件标题', 'error'); return }
+  if (!title && !agentLogId) { toast('请输入稿件标题', 'error'); return }
   if (state.demo) {
     state.documents.unshift({
       id: Date.now(), title, status: '草稿', time: '刚刚', updatedAt: new Date().toISOString(),
@@ -532,7 +551,7 @@ export async function resolveOrder(order, payload) {
 
 /* ---------------- Agent ---------------- */
 
-export async function sendAgent(text, retryTurn) {
+export async function sendAgent(text, retryTurn, smart = false) {
   const chat = state.chat
   if (chat.some(message => message.pending)) return
   const content = String(retryTurn == null ? text : chat[retryTurn - 1]?.text || '').trim()
@@ -551,7 +570,7 @@ export async function sendAgent(text, retryTurn) {
   try {
     message.answer = await apiCall('/api/agent/chat', {
       method: 'POST',
-      body: JSON.stringify({ brandId: state.brand.id, message: content })
+      body: JSON.stringify({ brandId: state.brand.id, message: content, smart, days: daysOf(state.date) })
     })
   } catch (error) {
     message.error = error.message

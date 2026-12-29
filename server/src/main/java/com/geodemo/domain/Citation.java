@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * 回答中出现的引用源。来源有两种：
+ * 回答中出现的引用源。来源包括模型标注 CITED、候选结果 SEARCH_RESULT 和正文网址 TEXT_URL：
  * 1. 引擎自带的联网检索结果（通义千问 enable_search 返回的 search_info）
  * 2. 从回答正文里抽取到的 URL
  */
@@ -27,7 +27,9 @@ public class Citation {
     /** 归属引擎，冗余存储以避免每次联表 */
     public String engine;
 
+    @Column(length = 1800)
     public String url;
+    public String origin;
     public String domain;
     /** 渠道类型：官方网媒 / 综合门户 / 问答社区 / 行业媒体 / 垂直媒体 / 自媒体 / 其他 */
     public String channelType = "其他";

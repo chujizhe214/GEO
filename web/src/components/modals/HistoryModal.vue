@@ -1,6 +1,7 @@
 <script setup>
 import { closeModal } from '@/ui'
-import { displayTime, textLines } from '@/lib/format'
+import { displayTime } from '@/lib/format'
+import AgentReply from '../AgentReply.vue'
 import ModalShell from '../ModalShell.vue'
 
 defineProps({ records: { type: Array, default: () => [] } })
@@ -11,7 +12,7 @@ defineProps({ records: { type: Array, default: () => [] } })
     <details v-for="item in records" :key="item.id" class="evidence-card">
       <summary>{{ item.prompt }} · {{ displayTime(item.createdAt) }}</summary>
       <span class="status-pill" :class="item.outcome === '已回答' ? 'success' : 'warning'">{{ item.outcome }}</span>
-      <p v-for="(line, index) in textLines(item.reply)" :key="index">{{ line }}</p>
+      <AgentReply :text="item.reply"/>
     </details>
     <p v-if="!records.length">当前品牌暂无对话记录。</p>
     <template #footer>

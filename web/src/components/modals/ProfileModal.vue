@@ -1,9 +1,12 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { closeModal, toast } from '@/ui'
+import { closeModal, openModal, toast } from '@/ui'
 import { logout, state } from '@/store'
+import { agentName } from '@/lib/product'
 import ModalShell from '../ModalShell.vue'
+import CreditsModal from './CreditsModal.vue'
+import Icon from '../Icon.vue'
 
 const props = defineProps({ kind: { type: String, default: '' } })
 const router = useRouter()
@@ -14,7 +17,7 @@ const isUpgrade = computed(() => props.kind === 'upgrade')
 async function signOut() {
   await logout()
   closeModal()
-  router.push({ name: 'overview' })
+  router.replace({ name: 'home' })
   toast('已退出登录')
 }
 </script>
@@ -33,9 +36,27 @@ async function signOut() {
     <template v-else>
       <p class="form-help" style="line-height:1.9">当前是离线界面演示，没有后端会话。从后端地址登录后可查看账号与角色。</p>
     </template>
+    <template v-if="!isUpgrade">
+      <button v-if="state.credits && state.online" type="button" class="button balance" aria-label="查看积分消耗明细" @click="openModal(CreditsModal)">
+        <Icon name="wallet"/>可用积分 {{ Number(state.credits.balance ?? 0).toLocaleString('zh-CN') }}<Icon name="chevron"/>
+      </button>
+      <details class="guide">
+        <summary>使用帮助</summary>
+        <p>先在品牌监测中采集回答，再让{{ agentName }} 分析推荐缺口、核查资料或起草内容。</p>
+        <p>在策略实验室冻结知识版本，输入新问题后对比两组回答。可进入答辩模式、核对引用和导出记录。公开网页的引用情况请单独到公网验证中查看。</p>
+        <p>按 Ctrl + K 或 ⌘ + K 搜索功能。</p>
+      </details>
+    </template>
     <template #footer>
       <button class="button" type="button" @click="closeModal">关闭</button>
       <button v-if="state.online && !isUpgrade" class="button primary" type="button" @click="signOut">退出登录</button>
     </template>
   </ModalShell>
 </template>
+
+<style scoped>
+.balance { margin: 10px 0 18px; }
+.guide { padding-top: 16px; border-top: 1px solid var(--line); line-height: 1.7; }
+.guide summary { cursor: pointer; }
+.guide p { color: var(--muted); font-size: 13px; }
+</style>

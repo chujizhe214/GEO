@@ -1,0 +1,84 @@
+/* UI roles inspired by apple-design. Neutral action surfaces distinguish commands from data links. */
+:root {
+  color-scheme: light dark;
+  --label: #191a1d;
+  --label-2: #595c64;
+  --placeholder: #626570;
+  --bg-cell: #ffffff;
+  --bg-grouped: #f7f8fa;
+  --fill-2: rgba(85, 87, 94, 0.08);
+  --accent: #007aff;
+  --accent-fill: #1261c4;
+  --accent-text: #1454ac;
+  --primary-dark:#12498e;
+  --primary-soft:#eaf2ff;
+  --teal:#156343;
+  --teal-soft:#e6f6ef;
+  --orange:#874714;
+  --orange-soft:#fff2e3;
+  --red:#ab2934;
+  --red-soft:#fff0f0;
+  --line:#e5e6e9;
+  --border:#cfd1d6;
+  --selected:#e7e8eb;
+  --toolbar:rgba(255,255,255,.91);
+  --rail:#f7f7f8;
+  --faint:#fafafc;
+  --accent-graphic:#3376df;
+  --shadow:0 2px 5px #18191c03;
+  --shadow-lg:0 16px 48px #14161b19,0 2px 8px #1718200a;
+  --bg:var(--bg-cell);
+  --surface:var(--bg-cell);
+  --surface-soft:var(--bg-grouped);
+  --ink:var(--label);
+  --muted:var(--label-2);
+  --subtle:var(--placeholder);
+  --primary:var(--accent-text);
+  --blue:var(--accent-text);
+  --blue-soft:var(--primary-soft);
+  --radius:1.125rem;
+  --radius-sm:.7rem;
+  --pill:999px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --numbers:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  --mono:ui-monospace,Consolas,"SFMono-Regular",monospace;
+  --gutter:clamp(26px,3.6vw,62px);
+  --content-width:1290px;
+  --bar-height:3.875rem;
+  --rail-width:clamp(202px,16vw,242px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --label: #f2f2f4;
+    --label-2: #b7b8c1;
+    --placeholder: #abacb7;
+    --bg-cell: #18191c;
+    --bg-grouped: #232429;
+    --fill-2: rgba(218, 219, 224, 0.09);
+    --accent: #76aaff;
+    --accent-fill: #165fc0;
+    --accent-text: #91c0ff;
+    --primary-dark:#a6cfff;
+    --primary-soft:#203552;
+    --teal:#75dcb5;
+    --teal-soft:#153b31;
+    --orange:#ffbf81;
+    --orange-soft:#402a1b;
+    --red:#ff9a9d;
+    --red-soft:#43262b;
+    --line:#34363d;
+    --border:#484952;
+    --selected:#303137;
+    --toolbar:rgba(24,25,28,.92);
+    --rail:#111215;
+    --faint:#1e1f23;
+    --accent-graphic:#8ab6ff;
+    --shadow:none;
+    --shadow-lg:0 14px 46px #0005;
+  }
+}
+@media(prefers-contrast:more){
+  :root{--muted:var(--ink);--subtle:var(--ink);--border:var(--ink);--line:var(--label-2)}
+}
+@media(max-width:900px){:root{--gutter:1.3rem;--bar-height:3.6rem}}
+@media(max-width:540px){:root{--gutter:1rem}}

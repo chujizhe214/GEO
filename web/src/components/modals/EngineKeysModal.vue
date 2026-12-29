@@ -97,7 +97,7 @@ onMounted(() => {
         </div>
       </div>
       <p class="form-help" style="margin-top:14px">
-        DeepSeek 的 API 不返回引用源，所以引用源构成会为空；换用通义千问并开启 enable_search 后，search_info 会自动落库为引用源。
+        DeepSeek 联网需单独选择。明确标注、搜索候选和正文链接分开统计。本机 Ollama 在多模型监测页自动检测。
       </p>
     </template>
     <template #footer>

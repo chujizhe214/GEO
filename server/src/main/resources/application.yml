@@ -44,7 +44,7 @@ geodemo:
         name: DeepSeek
         base-url: https://api.deepseek.com
         path: /chat/completions
-        model: deepseek-chat
+        model: ${DEEPSEEK_MODEL:deepseek-flash}
         api-key: ${DEEPSEEK_API_KEY:}
       qwen:
         name: 通义千问
@@ -52,7 +52,7 @@ geodemo:
         path: /chat/completions
         model: qwen-plus
         api-key: ${DASHSCOPE_API_KEY:}
-        # 只有它支持联网检索，会带回 search_info 作为真实引用源
+        # 通义联网候选与正文标注分开统计
         search: true
       doubao:
         name: 豆包

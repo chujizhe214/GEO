@@ -41,7 +41,9 @@ public class MetricsService {
     }
 
     public Map<String, Object> snapshot(Long brandId, int days, String engine) {
-        Instant from = Instant.now().minus(Math.max(days, 1), ChronoUnit.DAYS);
+        if (days < 1 || days > 365) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,"统计天数应在 1 到 365 天内");
+        Instant from = Instant.now().minus(days, ChronoUnit.DAYS);
 
         List<PromptResponse> raw;
         if (engine != null && !engine.isBlank()) {
@@ -50,11 +52,13 @@ public class MetricsService {
             raw = responses.findByBrandIdAndCollectedAtAfterOrderByCollectedAtAsc(brandId, from);
         }
 
-        List<PromptResponse> ok = raw.stream().filter(PromptResponse::succeeded).toList();
+        List<PromptResponse> ok = raw.stream().filter(PromptResponse::succeeded)
+                .filter(r -> !r.demoSeed && r.questionId != null).toList();
+        var exposure = Exposure.from(ok);
         int sample = ok.size();
-
-        long mentioned = ok.stream().filter(PromptResponse::mentioned).count();
-        double mentionRate = sample == 0 ? 0 : round(mentioned * 100.0 / sample);
+        long mentioned = exposure.hits();
+        double mentionRate = exposure.mentionRate();
+        double top3Rate = exposure.top3Rate();
 
         double avgRank = ok.stream()
                 .filter(PromptResponse::mentioned)
@@ -64,21 +68,7 @@ public class MetricsService {
                 .orElse(0);
         avgRank = round(avgRank);
 
-        long top3 = ok.stream()
-                .filter(PromptResponse::mentioned)
-                .filter(r -> r.mentionRank != null && r.mentionRank >= 1 && r.mentionRank <= 3)
-                .count();
-        double top3Rate = sample == 0 ? 0 : round(top3 * 100.0 / sample);
-
-        // 可见性 = 提及率 60% + TOP3 推荐率 40%，与需求说明书的复合评分口径一致
         double visibility = round(mentionRate * 0.6 + top3Rate * 0.4);
-
-        Map<String, Long> sentiment = ok.stream()
-                .collect(Collectors.groupingBy(r -> r.sentiment == null ? "neutral" : r.sentiment,
-                        Collectors.counting()));
-        long pos = sentiment.getOrDefault("positive", 0L);
-        long neu = sentiment.getOrDefault("neutral", 0L);
-        long neg = sentiment.getOrDefault("negative", 0L);
 
         // 口碑健康度只在「确实提到了品牌」的回答上计算，且分子分母同口径：
         // 未被提及的回答情感天然是 neutral，若混进来会让从未出现的品牌也拿到 60 分，
@@ -97,14 +87,18 @@ public class MetricsService {
         long seedSample = ok.stream().filter(r -> r.demoSeed).count();
         body.put("seedSample", seedSample);
         body.put("realSample", sample - seedSample);
-        body.put("failedCount", raw.size() - ok.size());
+        body.put("failedCount", raw.stream().filter(r -> !r.succeeded()).count());
+        body.put("exposure", exposure);
         body.put("mentionRate", mentionRate);
         body.put("avgRank", avgRank);
         body.put("top3Rate", top3Rate);
         body.put("visibility", visibility);
         body.put("health", health);
-        body.put("sentiment", Map.of(
-                "positive", pos, "neutral", neu, "negative", neg));
+        body.put("sentiment", mentioned == 0 ? null : Map.of(
+                "positive", round(mPos * 100.0 / mentioned),
+                "neutral", round(mNeu * 100.0 / mentioned),
+                "negative", round((mentioned - mPos - mNeu) * 100.0 / mentioned),
+                "score", health, "sampleSize", mentioned));
         body.put("engines", byEngine(ok));
         body.put("trend", trend(ok, days));
         body.put("shareOfVoice", shareOfVoice(brandId, ok));
@@ -116,6 +110,7 @@ public class MetricsService {
                 .findByBrandIdAndCollectedAtAfterOrderByCollectedAtAsc(brandId, prevFrom)
                 .stream()
                 .filter(PromptResponse::succeeded)
+                .filter(r -> !r.demoSeed && r.questionId != null && (engine == null || engine.isBlank() || engine.equals(r.engine)))
                 .filter(r -> r.collectedAt.isBefore(from))
                 .toList();
 
@@ -124,14 +119,9 @@ public class MetricsService {
         double prevVisibility = 0;
         double prevHealth = 0;
         if (!prevOk.isEmpty()) {
-            int prevSample = prevOk.size();
-            long prevMentioned = prevOk.stream().filter(PromptResponse::mentioned).count();
-            prevMention = round(prevMentioned * 100.0 / prevSample);
-
-            long prevTop3Count = prevOk.stream().filter(PromptResponse::mentioned)
-                    .filter(r -> r.mentionRank != null && r.mentionRank >= 1 && r.mentionRank <= 3)
-                    .count();
-            prevTop3 = round(prevTop3Count * 100.0 / prevSample);
+            var previous = Exposure.from(prevOk);
+            prevMention = previous.mentionRate();
+            prevTop3 = previous.top3Rate();
             prevVisibility = round(prevMention * 0.6 + prevTop3 * 0.4);
 
             List<PromptResponse> prevMentionedOnly = prevOk.stream().filter(PromptResponse::mentioned).toList();
@@ -161,13 +151,9 @@ public class MetricsService {
         List<Map<String, Object>> list = new ArrayList<>();
         grouped.forEach((engine, items) -> {
             int sample = items.size();
-            long mentioned = items.stream().filter(PromptResponse::mentioned).count();
-            long top3 = items.stream().filter(PromptResponse::mentioned)
-                    .filter(r -> r.mentionRank != null && r.mentionRank >= 1 && r.mentionRank <= 3)
-                    .count();
-            double mention = sample == 0 ? 0 : round(mentioned * 100.0 / sample);
-            double top3Rate = sample == 0 ? 0 : round(top3 * 100.0 / sample);
-
+            var values = Exposure.from(items);
+            double mention = values.mentionRate();
+            double top3Rate = values.top3Rate();
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("name", engine);
             m.put("sampleSize", sample);
@@ -189,91 +175,55 @@ public class MetricsService {
 
         List<Map<String, Object>> points = new ArrayList<>();
         byDay.forEach((day, items) -> {
-            long mentioned = items.stream().filter(PromptResponse::mentioned).count();
             Map<String, Object> point = new LinkedHashMap<>();
             point.put("date", day.toString());
-            point.put("mentionRate", round(mentioned * 100.0 / items.size()));
+            point.put("mentionRate", Exposure.from(items).mentionRate());
             point.put("sampleSize", items.size());
             points.add(point);
         });
         return points;
     }
 
-    /**
-     * 声量份额：用同行业的其他品牌作为竞品，统计本品牌在回答中的提及占比。
-     * 竞品是否被提及同样是对原始回答做的文本判定，不是预设数值。
-     */
-    /** 品牌在回答里的所有可能写法：全名 + 配置的别名 */
-    private static List<String> namesOf(Brand brand) {
-        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
-        if (brand.name != null && !brand.name.isBlank()) {
-            set.add(brand.name.trim());
-        }
-        if (brand.aliases != null && !brand.aliases.isBlank()) {
-            for (String alias : brand.aliases.split("[,，;；/]")) {
-                if (!alias.isBlank()) {
-                    set.add(alias.trim());
-                }
+    /** Only explicitly configured competitors share this workspace's answer set. */
+    private Map<String,Object> shareOfVoice(Long brandId, List<PromptResponse> rows) {
+        if (rows.isEmpty()) return Map.of("totalMentions",0,"items",List.of());
+        List<Brand> group = new ArrayList<>();
+        brands.findById(brandId).ifPresent(group::add);
+        group.addAll(brands.findByCompetitorOf(brandId));
+        long questions = rows.stream().map(r -> r.questionId).distinct().count();
+        List<Map<String,Object>> items = new ArrayList<>();
+        int total = 0;
+        for (var brand : group) {
+            var aliases = CollectionService.aliasesOf(brand);
+            boolean self = brandId.equals(brand.id);
+            var top = new java.util.HashSet<Long>();
+            var seen = new java.util.HashSet<Long>();
+            int mentions = 0;
+            for (var row : rows) {
+                var match = self ? null : AnswerAnalyzer.analyze(row.rawAnswer, aliases);
+                if (!(self ? row.mentioned() : match.mentioned)) continue;
+                mentions++;
+                seen.add(row.questionId);
+                int rank = self ? java.util.Objects.requireNonNullElse(row.mentionRank, 0) : match.rank;
+                if (rank > 0 && rank <= 3) top.add(row.questionId);
             }
+            Map<String,Object> item = new LinkedHashMap<>();
+            item.put("self",self);
+            item.put("name",brand.name);
+            item.put("mentions",mentions);
+            item.put("questionRate",round(seen.size()*100.0/questions));
+            item.put("top3",round(top.size()*100.0/questions));
+            total += mentions;
+            items.add(item);
         }
-        return new ArrayList<>(set);
-    }
-
-    private Map<String, Object> shareOfVoice(Long brandId, List<PromptResponse> ok) {
-        Brand self = brands.findById(brandId).orElse(null);
-        List<Brand> competitors = brands.findAll().stream()
-                .filter(b -> !b.id.equals(brandId))
-                .filter(b -> self == null || self.industry == null || self.industry.equals(b.industry))
-                .toList();
-
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        // 品牌名 + 别名一起匹配：AI 回答里同一个品牌可能写成 "通义千问" 或 "Qwen"，
-        // 只比对全名会漏掉别名写法，导致份额失真。
-        Map<String, List<String>> needles = new LinkedHashMap<>();
-        if (self != null) {
-            counts.put(self.name, 0);
-            needles.put(self.name, namesOf(self));
-        }
-        for (Brand competitor : competitors) {
-            counts.put(competitor.name, 0);
-            needles.put(competitor.name, namesOf(competitor));
-        }
-
-        for (PromptResponse response : ok) {
-            String answer = response.rawAnswer;
-            if (answer == null) {
-                continue;
-            }
-            for (Map.Entry<String, List<String>> entry : needles.entrySet()) {
-                for (String needle : entry.getValue()) {
-                    if (!needle.isBlank() && answer.contains(needle)) {
-                        counts.merge(entry.getKey(), 1, Integer::sum);
-                        break;
-                    }
-                }
-            }
-        }
-
-        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
-        List<Map<String, Object>> list = new ArrayList<>();
-        counts.forEach((name, count) -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("name", name);
-            m.put("mentions", count);
-            m.put("share", total == 0 ? 0 : round(count * 100.0 / total));
-            m.put("self", self != null && name.equals(self.name));
-            list.add(m);
-        });
-        list.sort(Comparator.comparingInt((Map<String, Object> m) -> (int) m.get("mentions")).reversed());
-
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("totalMentions", total);
-        body.put("items", list);
-        return body;
+        for (var item : items) item.put("share",total==0 ? 0 : round((int)item.get("mentions")*100.0/total));
+        items.sort(Comparator.comparingInt((Map<String,Object> m)->(int)m.get("mentions")).reversed());
+        return Map.of("totalMentions",total,"items",items);
     }
 
     private List<Map<String, Object>> channelBreakdown(Long brandId, Instant from, String engine) {
-        List<Citation> list = citations.findByBrandIdAndCollectedAtAfter(brandId, from);
+        List<Citation> list = citations.findByBrandIdAndCollectedAtAfter(brandId, from).stream()
+                .filter(c -> "CITED".equals(c.origin)).toList();
         if (engine != null && !engine.isBlank()) {
             list = list.stream().filter(c -> engine.equals(c.engine)).toList();
         }

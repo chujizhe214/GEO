@@ -1,4 +1,5 @@
 <script setup>
+import SourceLinks from '../SourceLinks.vue'
 import { closeModal } from '@/ui'
 import { displayTime, textLines } from '@/lib/format'
 import ModalShell from '../ModalShell.vue'
@@ -16,10 +17,7 @@ defineProps({
       <template v-else>
         <p v-for="(line, index) in textLines(item.answer)" :key="index">{{ line }}</p>
       </template>
-      <template v-if="item.citations && item.citations.length">
-        <p>记录到 {{ item.citations.length }} 个引用链接</p>
-        <p v-for="ref in item.citations" :key="ref.url">{{ ref.url }}</p>
-      </template>
+      <SourceLinks v-if="item.citations?.length" :items="item.citations" />
     </details>
     <p v-if="!items.length">当前问题暂无采集记录。</p>
     <template #footer>

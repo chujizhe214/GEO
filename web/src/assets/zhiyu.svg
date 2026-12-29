@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sky" x2=".82" y2=".85">
+      <stop stop-color="#5ae0ff"/>
+      <stop offset=".55" stop-color="#2999ff"/>
+      <stop offset="1" stop-color="#2563ed"/>
+    </linearGradient>
+    <linearGradient id="blue" x2="1" y2=".35">
+      <stop stop-color="#35baff"/>
+      <stop offset=".52" stop-color="#176bff"/>
+      <stop offset="1" stop-color="#4049ee"/>
+    </linearGradient>
+    <linearGradient id="deep" x2="1" y2=".45">
+      <stop stop-color="#238dff"/>
+      <stop offset="1" stop-color="#383bde"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-18 32 32)">
+    <ellipse cx="32" cy="14" rx="22" ry="9" fill="url(#sky)"/>
+    <ellipse cx="42" cy="12" rx="5" ry="3" fill="#fff"/>
+    <path d="M3 32c0-4 3-7 8-9 10 6 32 6 42 0 5 2 8 5 8 9 0 6-13 11-29 11S3 38 3 32Z" fill="url(#blue)"/>
+    <path d="M8 43c13 6 35 6 48 0-2 10-13 16-24 16S10 53 8 43Z" fill="url(#deep)"/>
+  </g>
+</svg>

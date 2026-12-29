@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@org.springframework.context.annotation.Profile("!real")
 @Component
 @Order(10)
 @ConditionalOnProperty(name = "geodemo.defense-mode", havingValue = "true")

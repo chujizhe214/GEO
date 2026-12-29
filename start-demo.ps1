@@ -1,4 +1,4 @@
-﻿param([switch]$DatabaseOnly, [switch]$Defense, [switch]$SkipWebBuild)
+﻿param([switch]$DatabaseOnly, [switch]$Real, [switch]$Defense, [switch]$SkipWebBuild)
 
 $ErrorActionPreference = 'Stop'
 
@@ -39,12 +39,13 @@ function Find-JavaHome {
 
 function Start-DemoDatabase {
     $root = if ($env:GEO_DEMO_DATA) { $env:GEO_DEMO_DATA } else { Join-Path $env:USERPROFILE 'QMZY-GEO' }
+    if ($Real) { $root = Join-Path $root 'real' }
     $data = Join-Path $root 'postgres-data'
     $passwordFile = Join-Path $root 'postgres.local'
     $pgBin = Find-PostgresBin
     $pgCtl = Join-Path $pgBin 'pg_ctl.exe'
     $pgInit = Join-Path $pgBin 'initdb.exe'
-    $port = 15432
+    $port = if ($Real) { 15438 } else { 15432 }
 
     New-Item -ItemType Directory -Path $root -Force | Out-Null
     if ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::Encrypted) {
@@ -96,6 +97,15 @@ function Start-DemoDatabase {
         if ($LASTEXITCODE -ne 0) { throw "演示数据库启动失败。请检查端口 $port 和 $root\postgres.log。" }
     }
     $env:GEO_DB_PASSWORD = (Get-Content -LiteralPath $passwordFile -Raw).Trim()
+    if ($Real) {
+        $env:PGPASSWORD = $env:GEO_DB_PASSWORD
+        try {
+            $active = & (Join-Path $pgBin 'psql.exe') -X -h 127.0.0.1 -p $port -U geo_demo -d postgres -tAc "SHOW data_directory"
+            if ($LASTEXITCODE -ne 0 -or [IO.Path]::GetFullPath($active) -ne [IO.Path]::GetFullPath($data)) {
+                throw "端口 $port 上的数据库与实际采集工作台不一致，已停止启动。"
+            }
+        } finally { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue }
+    }
     $database = 'postgres'
     if ($Defense) {
         $database = 'qmzy_defense'
@@ -154,7 +164,12 @@ if (!$SkipWebBuild) { Build-WebFrontend }
 Start-DemoDatabase
 $env:GEO_DEMO_ACCOUNTS = 'true'
 $env:GEO_BIND_ADDRESS = '127.0.0.1'
-if ($Defense) {
+if ($Real) {
+    $env:SPRING_PROFILES_ACTIVE = 'real'
+    $env:GEO_DEFENSE_MODE = 'true'
+    $env:GEO_DEMO_SAMPLES = 'false'
+    $env:SERVER_PORT = '8085'
+} elseif ($Defense) {
     $env:GEO_DEFENSE_MODE = 'true'
     $env:GEO_DEMO_SAMPLES = 'false'
     $env:SERVER_PORT = '8082'

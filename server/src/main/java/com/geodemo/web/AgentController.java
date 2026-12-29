@@ -27,7 +27,7 @@ public class AgentController {
 
     @PostMapping("/chat")
     public AgentService.Answer chat(@RequestBody ChatRequest request) {
-        return agent.chat(request.brandId(), request.message());
+        return agent.chat(request.brandId(), request.message(), request.smart(), request.days());
     }
 
     @GetMapping("/history")
@@ -47,5 +47,5 @@ public class AgentController {
         return library.load(brandId);
     }
 
-    public record ChatRequest(Long brandId, String message) { }
+    public record ChatRequest(Long brandId, String message, boolean smart, Integer days) { }
 }

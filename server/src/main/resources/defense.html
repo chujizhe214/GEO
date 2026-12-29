@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNreSIgeDI9Ii44MiIgeTI9Ii44NSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM1YWUwZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNTUiIHN0b3AtY29sb3I9IiMyOTk5ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjU2M2VkIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJibHVlIiB4Mj0iMSIgeTI9Ii4zNSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiMzNWJhZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNTIiIHN0b3AtY29sb3I9IiMxNzZiZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNDA0OWVlIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJkZWVwIiB4Mj0iMSIgeTI9Ii40NSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiMyMzhkZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMzgzYmRlIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8ZyB0cmFuc2Zvcm09InJvdGF0ZSgtMTggMzIgMzIpIj4KICAgIDxlbGxpcHNlIGN4PSIzMiIgY3k9IjE0IiByeD0iMjIiIHJ5PSI5IiBmaWxsPSJ1cmwoI3NreSkiLz4KICAgIDxlbGxpcHNlIGN4PSI0MiIgY3k9IjEyIiByeD0iNSIgcnk9IjMiIGZpbGw9IiNmZmYiLz4KICAgIDxwYXRoIGQ9Ik0zIDMyYzAtNCAzLTcgOC05IDEwIDYgMzIgNiA0MiAwIDUgMiA4IDUgOCA5IDAgNi0xMyAxMS0yOSAxMVMzIDM4IDMgMzJaIiBmaWxsPSJ1cmwoI2JsdWUpIi8+CiAgICA8cGF0aCBkPSJNOCA0M2MxMyA2IDM1IDYgNDggMC0yIDEwLTEzIDE2LTI0IDE2UzEwIDUzIDggNDNaIiBmaWxsPSJ1cmwoI2RlZXApIi8+CiAgPC9nPgo8L3N2Zz4K">
+<title>知域 GEO · 小米汽车 Agent 实验答辩</title>
+<style>
+:root{--bg:#f5f6f8;--ink:#17181b;--accent:#095fc6;--light:#e6f1ff;--grey:#575b66;--line:#dfe2e8;--gold:#fed47d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:clamp(15px,1.18vw,20px)/1.6 "Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+#wrap{max-width:1560px;margin:auto;padding:0 4.5vw;display:flex;flex-direction:column;min-height:100svh}
+header,footer,.row,nav,.group,.heading,.spread{display:flex;align-items:center;gap:.65em;flex-wrap:wrap}
+.spread,header,footer,.heading{justify-content:space-between}
+header{padding:1.1em 0;border-bottom:1px solid var(--line)}
+.logo{display:inline-flex;align-items:center;gap:.43em;font:700 1.16em/1.15 system-ui,"Microsoft YaHei UI",sans-serif;letter-spacing:-.025em;color:#17181b}.logo img{width:1.75em;height:1.75em}
+button,a{font:inherit;cursor:pointer}
+a{color:var(--accent);text-underline-offset:3px;overflow-wrap:anywhere}
+button{padding:.48em 1em;color:var(--ink);background:#fff;border:1px solid var(--line);font-weight:600;border-radius:9px;line-height:1.55}
+button:hover{border-color:var(--accent);background:var(--light);color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:3px solid #389cf3}
+button:disabled{opacity:.38;cursor:default}
+button.active,.primary{background:var(--accent);color:white;border-color:var(--accent)}
+nav button{font-size:.94em;background:none;border-color:transparent;padding:.46em .85em}
+nav i{font:600 .86em Arial;margin-right:8px;opacity:.8}
+small,.sub,.tiny,footer{color:var(--grey);font-size:.88em}
+.tiny{font-size:.82em;padding:.4em .75em}
+.kicker{color:var(--accent);font-weight:700;font-size:.82em;letter-spacing:.09em}
+.heading{margin:1.4em 0 1.25em}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,2.42vw,44px);line-height:1.35;margin-top:.15em;letter-spacing:-.025em}
+h2{font-size:1.33em;line-height:1.48}
+h3{font-size:1.06em}
+.grid{display:grid;gap:1.18em;grid-template-columns:1fr 1fr}
+.grid.results{grid-template-columns:1.27fr 1fr}
+.box{padding:1.35em 1.5em;border-radius:18px;background:#fff;border:1px solid var(--line);min-width:0}
+.stack>*+*{margin-top:.85em}
+.dark{background:var(--ink);color:white;border-color:var(--ink)}
+.dark .sub,.dark small,.dark a{color:#cddcf5}
+.dark .kicker,.gold{color:var(--gold)}
+.dark button:not(.active){color:white;background:transparent;border-color:#737e92}
+.dark button:hover,.dark button.active{color:var(--ink);background:var(--gold);border-color:var(--gold)}
+.topic,.path,.clip{padding:1em;border:1px solid var(--line);border-radius:12px}
+.topic.focus,.path{background:#ebf4ff;border-color:#a5c8f8}
+.topic p{margin:.3em 0 .65em}
+.clip{border-color:#434b5b;background:#242934;font-size:1.05em}
+.n{font:700 1.7em/1.1 Arial;letter-spacing:-.02em}
+.chip{display:inline-flex;font-size:.84em;padding:.28em .68em;background:var(--light);color:#0a51a1;border-radius:6px;align-items:center;font-weight:600}
+.warn{background:#fff3d9;color:#804614}
+.split{padding-top:.8em;border-top:1px solid var(--line)}
+.dark .split{border-color:#49505c}
+.callout{display:flex;align-items:center;gap:1em;padding:.8em 1.2em;margin-top:1em;border-left:4px solid var(--accent);background:#e6edf7;border-radius:0 10px 10px 0}
+.callout strong{flex:none;color:var(--accent)}
+.list{display:grid;gap:.66em}
+.term{display:grid;grid-template-columns:5em 1fr 3em;align-items:center;gap:.85em}
+.track{height:.62em;border-radius:9px;background:#edf0f5;overflow:hidden}
+.bar{height:100%;background:#2277dc;border-radius:9px}
+.rank{display:grid;grid-template-columns:1.6em 1fr 4em;gap:.5em;align-items:center;padding:.45em .55em;border-radius:7px;font-size:.93em}
+.rank span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank.hot{background:var(--light);color:var(--accent);font-weight:bold}
+.rank b:last-child{text-align:right}
+.value{display:flex;align-items:baseline;gap:.35em}
+.meter{display:grid;grid-template-columns:repeat(3,1fr);gap:1em}
+.meter b{font-size:1.75em;line-height:1.4}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:.95em}
+td,th{padding:.6em .3em;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:.9em;color:var(--grey);font-weight:500}
+table button{padding:.22em .5em;font-size:.9em}
+footer{margin-top:auto;padding:1.3em 0}
+#progress{display:flex;gap:5px;width:7em}
+#progress span{height:4px;flex:1;background:var(--line)}
+#progress .done{background:var(--accent)}
+#next{min-width:9em}
+dialog{width:min(790px,94vw);max-height:85svh;padding:0;border:0;box-shadow:0 20px 65px #151d2c38;border-radius:18px;color:var(--ink);overscroll-behavior:contain}
+dialog::backdrop{background:#17181b8c}
+dialog .spread{position:sticky;top:0;background:white;padding:1em 1.4em;border-bottom:1px solid var(--line);z-index:1}
+#details{padding:1.4em;overflow-wrap:anywhere}
+pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+#details a{display:block}
+#details .row a{display:inline}
+#message{color:var(--accent);font-weight:600;min-height:1.4em}
+[hidden]{display:none!important}
+@media(min-width:1000px) and (max-height:960px){
+header{padding:.7em 0}.heading{margin:1em 0}.box{padding:1em 1.25em}.stack>*+*{margin-top:.7em}.topic,.path,.clip{padding:.8em}footer{padding:.9em 0}.callout{margin-top:.8em;padding:.65em 1em}}
+@media(max-width:1000px){
+#wrap{padding:0 3vw}.grid,.grid.results{grid-template-columns:1fr}.heading{margin:1em 0}.box{padding:1em}
+nav{order:3;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:.15em}
+nav button{padding:.5em .2em}nav i{display:none}
+.callout{display:block}.callout strong{display:block;margin-bottom:.4em}
+footer{gap:1em}footer .row:last-child{margin-left:auto}.meter{gap:.6em}
+}
+@media(max-width:540px){.heading .sub,#progress{display:none}.meter b{font-size:1.3em}td,th{padding:.5em .15em}table{font-size:.86em}button{padding:.5em .68em}#next{min-width:7em}.term{gap:.5em}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<header>
+<div class="row"><span class="logo"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNreSIgeDI9Ii44MiIgeTI9Ii44NSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiM1YWUwZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNTUiIHN0b3AtY29sb3I9IiMyOTk5ZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMjU2M2VkIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJibHVlIiB4Mj0iMSIgeTI9Ii4zNSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiMzNWJhZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNTIiIHN0b3AtY29sb3I9IiMxNzZiZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNDA0OWVlIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJkZWVwIiB4Mj0iMSIgeTI9Ii40NSI+CiAgICAgIDxzdG9wIHN0b3AtY29sb3I9IiMyMzhkZmYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMzgzYmRlIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8ZyB0cmFuc2Zvcm09InJvdGF0ZSgtMTggMzIgMzIpIj4KICAgIDxlbGxpcHNlIGN4PSIzMiIgY3k9IjE0IiByeD0iMjIiIHJ5PSI5IiBmaWxsPSJ1cmwoI3NreSkiLz4KICAgIDxlbGxpcHNlIGN4PSI0MiIgY3k9IjEyIiByeD0iNSIgcnk9IjMiIGZpbGw9IiNmZmYiLz4KICAgIDxwYXRoIGQ9Ik0zIDMyYzAtNCAzLTcgOC05IDEwIDYgMzIgNiA0MiAwIDUgMiA4IDUgOCA5IDAgNi0xMyAxMS0yOSAxMVMzIDM4IDMgMzJaIiBmaWxsPSJ1cmwoI2JsdWUpIi8+CiAgICA8cGF0aCBkPSJNOCA0M2MxMyA2IDM1IDYgNDggMC0yIDEwLTEzIDE2LTI0IDE2UzEwIDUzIDggNDNaIiBmaWxsPSJ1cmwoI2RlZXApIi8+CiAgPC9nPgo8L3N2Zz4K">知域 GEO</span><b>小米汽车 · Agent 实验</b></div>
+<nav aria-label="演示步骤"></nav>
+<button class="tiny" id="fullscreen">全屏演示</button>
+</header>
+<main aria-live="polite"></main>
+<footer>
+<div class="row"><div id="progress"></div><span id="source"></span></div>
+<div class="row"><span class="sub">← → 翻页</span><button id="prev">上一步</button><button id="next" class="primary"></button></div>
+</footer>
+</div>
+<dialog id="modal"><div class="spread"><h3 id="caption"></h3><button class="tiny" id="close">关闭　Esc</button></div><div id="details" class="stack"></div></dialog>
+<script id="experiment" type="application/json">@@EXPERIMENT@@</script>
+<script>
+'use strict'
+const $=s=>document.querySelector(s)
+const D=JSON.parse($('#experiment').textContent), L=D.local
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const link=(url,label)=>/^https?:\/\/[^\s]+$/i.test(url)?`<a target="_blank" rel="noopener noreferrer" href="${safe(url)}">${safe(label)} ↗</a>`:safe(label)
+const btn=(act,label,val='',on=false)=>`<button data-act="${safe(act)}" data-val="${safe(val)}" class="tiny${on?' active':''}">${safe(label)}</button>`
+const rank=a=>a.rank?'第 '+a.rank+' 位':a.mentioned?'提及未列位':'未提及'
+const ratio=(rows,fn=r=>r.mentioned)=>rows.length?rows.filter(fn).length+'/'+rows.length:'无样本'
+const name=m=>m==='deepseek-web'?'DeepSeek':'千问'
+const version=v=>v===-1?'无稿':v===0?'原稿':'V'+v
+const group=(items,f)=>items.map(f).join('')
+const callout=(key,text)=>`<div class="callout"><strong>${safe(key)}</strong><div>${safe(text)}</div></div>`
+const steps=['自主选题','循证改稿','现场复算','公网验证']
+const picked=D.topics.find(t=>t.id===D.selected).topic
+const explore=L.trials.find(t=>t.kind==='探索')
+const localScores=explore.scores
+let forumActive=Boolean(D.forumTitle && D.carRows?.length)
+const pubRows=q=>(forumActive?D.carRows:D.rows).filter(r=>r.q===q && r.stage!=='初筛')
+let batch=pubRows(D.selected)
+const when=t=>new Date(t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})
+const show=(title,html)=>{
+  $('#caption').textContent=title
+  $('#details').innerHTML=html
+  if(!$('#modal').open)$('#modal').showModal()
+  $('#modal').scrollTop=0
+}
+let page=location.hash==='#4'?3:0, draft=1, test=0
+function discover(){
+ return `<div class="grid">
+ <section class="box stack"><div class="spread"><h2>从公开求助中找机会</h2><small>DeepSeek 联网初筛</small></div>
+ ${group(D.topics,({id,topic})=>{
+  const rows=D.rows.filter(r=>r.stage==='初筛'&&r.q===id)
+  return `<div class="topic ${id===D.selected?'focus':''}">
+  <div class="spread"><b>Q${id}　${safe(topic.title)}</b><span class="n">${ratio(rows,r=>r.recordedMention)}</span></div>
+  <p class="sub">${safe(topic.intent)}</p>
+  <div class="spread"><div class="row">${group(rows,r=>btn('answer','A'+r.id,r.id))}</div><small>${link(topic.url,'V2EX 原帖')}</small></div></div>`
+ })}
+ <p class="sub">按初筛时品牌提及次数排序。点回答编号可查看原文。</p></section>
+ <section class="box dark stack"><div class="spread"><span class="kicker">AGENT 选择　/　Q${D.selected}</span><small>品牌中立转述</small></div>
+ <h2>“${safe(picked.context)}”</h2><div class="clip">${safe(L.main)}</div>
+ <p class="split">每题须有 3 条有效回答，最多有 1 条提及品牌。优先选提及更少的问题，同分再比较倒数排名。</p>
+ <p class="sub">保留预算、场景和顾虑。问题中不写目标品牌，另设对照题 Q${D.control}。</p></section></div>
+ ${callout('实验设计','初筛只用来选题。另采发布前基线，避免把专门挑出的低分直接算作优化起点。')}`
+}
+
+function edit(){
+ const a=L.briefs.find(b=>b.version===draft),d=L.drafts.find(d=>d.version===draft)
+ const c=L.changes.find(c=>c.version===draft), prior=localScores.find(s=>s.version===draft-1)
+ const terms=L.gaps.map(k=>L.terms.find(t=>t.term===k)).filter(Boolean)
+ return `<div class="grid">
+ <section class="box stack"><div class="spread"><h2>定位关键词缺口</h2><small>同题 ${L.sampleSize} 条回答</small></div>
+ <div class="spread sub"><span>推荐行提到该词的回答数</span><span>竞品 / 小米</span></div>
+ <div class="list">${group(terms,t=>`<div class="term"><b>${safe(t.term)}</b><div class="track"><div class="bar" style="width:${100*t.peerAnswers/L.sampleSize}%"></div></div><b>${t.peerAnswers} / ${t.brandAnswers}</b></div>`)}</div>
+ <div class="split stack"><p><span class="chip">有原文</span>　${safe(a.supported.join('、')||'暂无')}</p>
+ <p><span class="chip warn">证据不足</span>　${safe(a.insufficient.join('、')||'无')}</p>
+ <div class="spread"><small>${L.dossier.sources.length} 个来源 · ${L.dossier.excerpts.length} 段摘录</small>${btn('sources','查阅原文与出处')}</div></div>
+ </section>
+ <section class="box dark stack">
+ <div class="spread"><span class="kicker">AGENT 改写记录</span><div class="row">${group(L.briefs,b=>btn('draft','V'+b.version,b.version,draft===b.version))}</div></div>
+ <h2>${safe(d.title)}</h2>
+ <p class="sub">${version(prior.version)} 反馈　${prior.position?'检索第 '+prior.position+' 位':'未进入前 '+D.topK} · ${prior.answer.citedTarget?'被引用':'未被引用'} · 品牌${rank(prior.answer)}</p>
+ <p class="clip">${safe(a.decision)}</p>
+ <p>较上一版，正文改动 ${c.changedPercent}%　新增 ${c.added.length} 段引文，移除 ${c.removed.length} 段。</p>
+ <div class="row">${btn('text','阅读 V'+draft+' 与审核意见',draft)}${btn('text','对照原稿',0)}</div>
+ </section></div>
+ ${callout('证据边界','摘录能支持硬件配置和辅助驾驶限制。对于没有资料的实际表现和费用，稿件保留待核实项。')}`
+}
+// Exactly the LocalIndex rule: dot product of normalized vectors, best segment per page, then key for ties.
+function compute(v){
+ const [query,...vectors]=D.vectors, best=new Map(), count=L.corpus.length
+ for (let i=0;i<D.passages.length;i++) {
+   if(i>=count && D.segments[i-count]!==v) continue
+   const p=D.passages[i], score=vectors[i].reduce((s,n,j)=>s+n*query[j],0)
+   if(!best.has(p.key) || score>best.get(p.key).score)best.set(p.key,{p,score})
+ }
+ const sorted=[...best.values()].sort((a,b)=>b.score-a.score || (a.p.key<b.p.key?-1:1))
+ const pos=sorted.findIndex(h=>h.p.key===L.target)+1,top=sorted.slice(0,D.topK)
+ const old=localScores.find(s=>s.version===v)
+ const match=old.answer.hits.length===top.length && old.position===(pos<=D.topK?pos:0)
+   && top.every(({p,score},i)=>{
+     const a=old.answer.hits[i]
+     return p.key===a.passage.key && p.title===a.passage.title && p.text===a.passage.text && Math.abs(score-a.score)<1e-6
+   })
+ return {top,sorted,pos,old,match}
+}
+function lab(){
+ const {top,sorted,pos,old,match}=compute(test),a=old.answer
+ const label=pos?'第 '+pos+' / '+sorted.length+' 位':'未加入稿件'
+ const x=L.metrics.find(s=>s.version===D.version)
+ const nav=group(localScores,s=>btn('test',version(s.version),s.version,s.version===test))
+ return `<div class="grid">
+ <section class="box stack">
+ <div class="spread"><h2>现场重算检索排序</h2>${btn('method','复算方法')}</div>
+ <div class="spread"><div class="row">${nav}</div><button class="tiny primary" data-act="pick">Agent 选稿</button></div>
+ <div class="spread"><b id="position">稿件　${label}</b><span id="match" class="chip ${match?'':'warn'}">${match?'前 '+D.topK+' 条与存档一致':'与存档不一致'}</span></div>
+ <div>${group(top,({p,score},i)=>`<div class="rank ${p.key===L.target?'hot':''}"><b>${i+1}</b><span title="${safe(p.title)}">${safe(p.title||p.key)}</span><b>${score.toFixed(4)}</b></div>`)}</div>
+ <div class="split spread"><small>${L.corpus.length} 条网页摘录 · BGE 向量</small>${btn('ranking','查看全部排序')}</div>
+ <div class="row">${btn('local','查看本次探索回答') }<small>${match?'已存回答 · 品牌'+rank(a)+' · '+(a.citedTarget?'引用稿件':'未引用稿件'):'只展示历史回答'}</small></div>
+ </section>
+ <section class="box dark stack">
+ <div class="spread"><div class="kicker">独立验证　/　历史记录</div><small>${safe(D.model)}</small></div>
+ <h2>固定问题，比较三组回答</h2>
+ <p class="sub">主问题和两道变式各测两次。仅比较无稿、原稿和最终稿。切换左侧探索版本不改动本表。</p>
+ <div class="meter">${group(L.metrics,m=>`<div><small>${version(m.version)} 提及</small><br><b class="${m.version===D.version?'gold':''}">${m.mentions}/${m.n}</b></div>`)}</div>
+ <p class="split">${version(x.version)} 被引用 ${x.citations}/${x.n}，品牌进入前三 ${x.top3}/${x.n}。${x.ranked?'明确列位的 '+x.ranked+' 条平均排第 '+(x.sumRank/x.ranked).toFixed(2)+' 位。':'没有明确位次。'}</p>
+ <div class="row">${btn('pairs','逐条核对验证与对照题')}<small>改稿实验共 ${D.calls} 次模型调用</small></div>
+ </section></div>
+ ${callout('结论范围','现场重算检索排序与选稿规则，模型回答来自已完成的实验。同一需求的重复观测不能当作独立用户，结果仅适用于这组语料。')}`
+}
+function cloud(){
+ const groups=[...new Set(batch.map(a=>a.mode+'|'+a.model))].map(key=>{
+  const rows=batch.filter(a=>a.mode+'|'+a.model===key)
+  return {rows,mode:rows[0].mode,model:rows[0].model,before:rows.filter(a=>a.stage==='发布前'),after:rows.filter(a=>a.stage==='发布后')}
+ })
+ const after=batch.filter(a=>a.stage==='发布后')
+ const cited=after.filter(a=>a.matched.includes('CITED')).length
+ const good=groups.filter(g=>g.after.length && g.before.length)
+ const gained=good.filter(g=>g.after.filter(a=>a.mentioned).length*g.before.length>g.before.filter(a=>a.mentioned).length*g.after.length).map(g=>name(g.mode))
+ const summary=!good.length?'等待同题复测':gained.length?gained.join('、')+'的品牌提及率上升，未证明由发稿带来':'同模型复测未观察到品牌提及率上升'
+ const cell=rows=>`<b>${ratio(rows)}</b><br><small>${rows.map(a=>a.rank).filter(Boolean).length?'位次 '+rows.map(a=>a.rank).filter(Boolean).join('、'):'无明确位次'}</small>`
+ return `<div class="grid results"><section class="box stack">
+ <div class="spread"><h2>同题、同模型，分开复测</h2>${btn('cloud','原始回答',D.selected)}</div>
+ <table><thead><tr><th>平台</th><th>发布前提及</th><th>发布后提及</th><th>YU7 前 → 后</th></tr></thead>
+ <tbody>${group(groups,g=>`<tr><td><b>${name(g.mode)}</b><br><small>${safe(g.model)}</small></td><td>${cell(g.before)}</td><td>${cell(g.after)}</td><td>${ratio(g.before,a=>a.vehicle)} → ${ratio(g.after,a=>a.vehicle)}</td></tr>`)}</tbody></table>
+ <p><b>${summary}。</b></p>
+ <p class="sub">品牌与目标车型分别统计。位次只取回答中明确列出的名次，未提及不记为末位。</p>
+ <div class="row">${btn('cloud','对照题 Q'+D.control,D.control)}${btn('links',forumActive?'核对本帖引用':'逐条检查车家号引用')}</div>
+ </section>
+ <section class="box dark stack">
+ ${forumActive?`<div class="spread"><div class="kicker">汽车之家 · 小米 YU7 论坛</div><span class="chip">未登录核验通过</span></div>
+ <h2>明确引用本帖　${after.length?cited+' / '+after.length:'待复测'}</h2>
+ <p>${link(D.carUrl,D.forumTitle)}</p>
+ <p class="sub">由未登录 Edge 从${link(D.forumListing,'最新发布列表')}进入，核对主帖标题与正文。直达链接曾返回 HTTP 405。</p>
+ <div class="split stack"><h3>平台说的是哪款车？</h3>
+ <p class="sub">${safe(after.filter(r=>r.mentioned).length+' 条回答提及品牌，'+after.filter(r=>r.vehicle).length+' 条出现 YU7。点击编号查看原话。')}</p>
+ <div class="row">${group(after.filter(r=>r.mentioned||r.vehicle),r=>btn('answer',name(r.mode)+' A'+r.id,r.id))}</div>
+ <div class="row">${btn('switch','查看上次主站实验')}${btn('submission','查看原审核稿')}</div></div>`:` <div class="spread"><div class="kicker">分发证据　/　主发布页</div><span class="chip ${D.pageVerified?'':'warn'}">${safe(D.proof?.split(' · ')[0]||'未核验')}</span></div>
+ <h2>${after.length?'明确引用本页　'+cited+' / '+after.length:'尚无复测回答'}</h2>
+ <p>${D.pageVerified?'匿名访问时已核对标题与正文。':'匿名访问未能核实正文，无法确认搜索引擎能否抓取。'}${link(D.url,'登记页')}</p>
+ <div class="split stack"><h3>${D.carUrl&&!D.forumTitle?'已核验的补充渠道':'渠道历史观察'} · 汽车之家车家号</h3>
+ <p class="sub">目标题前后回答中，以下比例明确引用过车家号的文章，按回答去重。平台匿名访问可能受限。</p>
+ <div class="row">${group(groups,g=>`<span class="gold">${name(g.mode)}　${ratio(g.rows,a=>a.sources.some(c=>c.car))}</span>`)}</div>
+ <div class="row">${btn('submission','查看并复制审核稿') }<small>${D.carUrl&&!D.forumTitle?link(D.carUrl,'已核验原文'):link('https://chejiahao.autohome.com.cn/Default/WhatisCheJiahao','入驻说明')}</small>${D.forumTitle?btn('switch','返回论坛实验'):''}</div></div>
+`}
+ </section></div>
+ ${callout('Agent 建议',forumActive?'区分品牌、目标车型和本帖引用。小样本即时复测只能描述变化，不能归因于发布。后续需观察收录并扩展问题。':!D.pageVerified?'先解决公开访问，再检查收录和具体引用。其他作者的文章被引用，只能用于选择渠道，不能算作本稿曝光。':'逐条核验链接对应的原句，并用新的中立问题复测。现有观察不足以证明发布带来因果提升。')}`
+}
+function recommend(){
+ // This decision can use exploratory evidence only. Validation outcomes stay sealed.
+ const candidates=localScores.filter(s=>s.version>=0).map(s=>{
+  const {match,pos}=compute(s.version),a=s.answer
+  const eligible=match && pos>0 && pos<=D.topK && a.citedTarget && a.mentioned && Number.isInteger(a.rank) && a.rank>0
+  return {v:s.version,match,pos,a,eligible}
+ })
+ const valid=candidates.every(x=>x.match)
+ const best=valid?candidates.filter(x=>x.eligible).sort((x,y)=>x.a.rank-y.a.rank || x.pos-y.pos || x.v-y.v)[0]:null
+ return {candidates,valid,best}
+}
+function pick(){
+ const {candidates,valid,best}=recommend()
+ if(best){test=best.v;render()}
+ const reason=!valid?'复算未通过，停止选稿。':!best?'没有同时入选、被引并取得明确品牌位次的稿件，暂不推荐。':
+   `建议 ${version(best.v)} 进入下一轮。该稿在探索回答中被引用，品牌排第 ${best.a.rank} 位。`
+ show('Agent 现场选稿 · 规则决策',`<p class="path" id="recommendation">${safe(reason)}</p>
+ <p>用本次检索结果核对存档。只保留进入前 ${D.topK}、被该次回答引用且品牌有明确名次的稿件，优先选品牌名次更靠前的版本。同分先比较检索名次，再选择较早版本。</p>
+ <table><thead><tr><th>稿件</th><th>检索位次</th><th>引用</th><th>品牌位次</th><th>决策</th></tr></thead><tbody>
+ ${group(candidates,x=>`<tr><td>${btn('inspect',version(x.v),x.v)}</td><td>${x.pos}</td><td>${x.a.citedTarget?'是':'否'}</td><td>${rank(x.a)}</td>
+ <td>${!x.match?'记录不一致':!x.eligible?'未入围':x===best?'<span class="chip">推荐</span>':'备选'}</td></tr>`)}
+ </tbody></table>
+ <p class="sub">仅出现 YU7 字样时，按实验既定的品牌别名规则可能不算品牌提及。点击版本名可核对探索回答。</p>
+ <p class="sub">现场规则仅读取探索轮的回答。历史验证预先固定最终版 V${D.version}，不随选稿而改变。系统不会自动发布。</p>`)
+}
+
+function detailScore(s){
+ const a=s.answer
+ return `<div class="path">${version(s.version)}　·　品牌${rank(a)}　·　${a.citedTarget?'明确引用本文':'未引用本文'}　·　${s.reused?'资料完全相同，复用同组回答':'已存模型回答'}</div>
+ <pre>${safe(a.answer)}</pre>
+ <h3>当次送给模型的资料</h3>${group(a.hits,h=>`<div class="topic">${safe(h.passage.key)}　${link(h.passage.url,h.passage.title)}<p>${safe(h.passage.text)}</p></div>`)}`
+}
+function showAnswer(r){
+ show(`A${r.id} · ${name(r.mode)} · ${r.stage}第 ${r.pass} 轮`,`<div class="path">${when(r.at)}　${safe(r.model)}　品牌${rank(r)}　${r.vehicle?'有':'无'} YU7</div>
+ ${r.line?`<p>位次依据　${safe(r.line)}</p>`:''}<pre>${safe(r.text)}</pre>
+ <h3>系统记录的明确引用</h3>${group(r.sources,c=>link(c.url,c.title||c.url))||'无'}`)
+}
+async function copy(which){
+ const text=D.submission[which]
+ if(!['title','body'].includes(which))return
+ try{
+  await navigator.clipboard.writeText(text)
+  $('#message').textContent=which==='title'?'已复制标题':'已复制正文、引文和 AI 辅助说明'
+ }catch{
+  const range=document.createRange()
+  range.selectNodeContents($('#copy-'+which))
+  const sel=getSelection()
+  sel.removeAllRanges();sel.addRange(range)
+  $('#message').textContent='已选中，请按 Ctrl+C 复制'
+ }
+}
+function act(key,val){
+ const n=Number(val)
+ switch(key){
+  case 'page':goto(n);break
+  case 'draft':draft=n;render();break
+  case 'test':test=n;render();break
+  case 'pick':pick();break
+  case 'inspect':show(version(n)+' · 探索存档',btn('pick','← 回到选稿')+detailScore(compute(n).old));break
+  case 'switch':forumActive=!forumActive;batch=pubRows(D.selected);render();break
+  case 'answer':showAnswer([...D.rows,...(D.carRows||[])].find(r=>r.id===n));break
+  case 'text':{
+   const d=L.drafts.find(t=>t.version===n)
+   show(version(n)+' · 稿件',`<h2>${safe(d.title)}</h2><pre>${safe(d.body)}</pre>
+   <div class="path">${safe(d.strategy)}</div><p>${safe(d.review)}</p>${n?btn('sources','按 F 编号查原文'):''}`)
+   break
+  }
+  case 'sources':show('可追溯的网页摘录',group(L.dossier.excerpts,e=>{
+   const s=L.dossier.sources.find(s=>s.id===e.source)
+   return `<div class="topic"><b>${safe(e.id)}　${safe(e.terms.join('、'))}</b><p>${safe(e.excerpt)}</p>${link(s.url,s.publisher+' · '+s.title)}</div>`
+  }));break
+  case 'method':show('现场重算了什么',`<p>${safe(L.main)}</p>
+   <p>导出时用 BGE-small-zh-v1.5（INT8）编码问题、当时的 ${L.corpus.length} 条网页摘录和各版文章分段。每个向量有 ${D.vectors[0].length} 维。</p>
+   <p>切换稿件后，浏览器将归一化向量逐项相乘并求和，按相似度从高到低排序。同一篇文章保留最相关的片段。</p>
+   <p>逐项核对前 ${D.topK} 条的编号、标题、文本和分数。误差须小于 0.000001。模型回答单独从原实验读取。</p>
+   <p>本地模型指令</p><pre>${safe(L.instruction)}</pre>`);break
+  case 'ranking':show('本次重算 · '+version(test),group(compute(test).sorted,({p,score},i)=>`<div class="topic ${p.key===L.target?'focus':''}"><b>#${i+1}　${safe(p.key)}　${score.toFixed(6)}</b>${link(p.url,p.title)}<p>${safe(p.text)}</p></div>`));break
+  case 'local':show('探索阶段 · 存档回答',detailScore(compute(test).old));break
+  case 'pairs':show('验证与对照 · 点击版本核对原始回答',group(L.trials,(t,i)=>t.repeat?`<div class="topic"><b>${safe(t.kind)} · 第 ${t.repeat} 次</b><p>${safe(t.question)}</p><div class="row">${group(t.scores,(s,j)=>btn('pair',version(s.version)+' · '+rank(s.answer),i+'-'+j))}</div></div>`:''));break
+  case 'pair':{
+   const [i,j]=val.split('-').map(Number),t=L.trials[i]
+   show(t.kind+' · 第 '+t.repeat+' 次',btn('pairs','← 其他回答')+'<p>'+safe(t.question)+'</p>'+detailScore(t.scores[j]));break
+  }
+  case 'cloud':show('Q'+n+' · 逐条回看',`<p>${safe(n===D.control?D.controlText:L.main)}</p><p class="sub"> ${forumActive?'论坛核验':'主站登记'}时间（北京） ${when(forumActive?D.carVerifiedAt:D.registeredAt)}</p>${group(pubRows(n),r=>`<div class="row split">${btn('answer','A'+r.id,r.id)}<span>${name(r.mode)}　${safe(r.stage)} #${r.pass}　${rank(r)}　·　${r.vehicle?'有':'无'} YU7</span><small>${safe(r.line)}</small></div>`)}`);break
+  case 'links':if(forumActive){show('发布后 · 对照本帖与引用来源',link(D.carUrl,D.forumTitle)+group(batch.filter(r=>r.stage==='发布后'),r=>`<div class="topic">${btn('answer','A'+r.id,r.id)}　${name(r.mode)} · ${r.carCited?'引用本帖':'未引用本帖'}<p>${r.sources.length} 个明确引用链接</p>${group(r.sources,c=>link(c.url,c.title||c.url))}</div>`));break}
+  show('渠道分析 · 同一回答内多篇只计一次',group(batch,r=>`<div class="topic">${btn('answer','A'+r.id,r.id)}　${name(r.mode)} · ${safe(r.stage)}${group(r.sources.filter(c=>c.car),c=>link(c.url,c.title||c.url))||'　无车家号引用'}</div>`));break
+  case 'submission':show('审核稿 #'+D.articleId+' · V'+D.articleVersion,`<div class="row">${btn('copy','复制标题','title') }${btn('copy','复制正文及来源','body')}</div>
+   <p id="message" role="status">投稿需自行登录平台，在发布前核对资料并标明 AI 辅助。</p>
+   <h2 id="copy-title">${safe(D.submission.title)}</h2><pre id="copy-body">${safe(D.submission.body)}</pre>`);break
+  case 'copy':copy(val);break
+ }
+}
+function goto(i){page=Math.min(3,Math.max(0,i));if(page===0){test=0;draft=1;forumActive=Boolean(D.forumTitle && D.carRows?.length);batch=pubRows(D.selected)}render();window.scrollTo(0,0)}
+function render(){
+ const titles=['哪些真实购车问题很少提到小米？','Agent 如何根据证据和反馈改稿？','换一篇稿件，检索结果会变吗？','公开发布后，两个平台的推荐变了吗？']
+ $('nav').innerHTML=group(steps,(s,i)=>`<button data-act="page" data-val="${i}" class="${page===i?'active':''}"><i>0${i+1}</i>${s}</button>`)
+ $('main').innerHTML=`<div class="heading"><div><div class="kicker">实验 0${page+1}　/　${steps[page]}</div><h1>${titles[page]}</h1></div><span class="sub">公网 #${D.id}　·　改稿 #${D.rewriteId}　·　${when(D.registeredAt).split(' ')[0]}</span></div>`+[discover,edit,lab,cloud][page]()
+ $('#progress').innerHTML=group(steps,(_,i)=>`<span class="${i<=page?'done':''}"></span>`)
+ $('#source').textContent=(location.protocol==='file:'?'离线版':'工作台')+'　·　真实实验记录　·　演示不调用付费接口'
+ $('#prev').disabled=!page
+ $('#next').textContent=page===3?'回到开头 ↺':steps[page+1]+' →'
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)act(b.dataset.act,b.dataset.val)})
+$('#close').onclick=()=>$('#modal').close()
+$('#prev').onclick=()=>goto(page-1)
+$('#next').onclick=()=>goto(page===3?0:page+1)
+$('#fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('#fullscreen').textContent='请按 F11 全屏'}}
+document.onfullscreenchange=()=>$('#fullscreen').textContent=document.fullscreenElement?'退出全屏':'全屏演示'
+document.addEventListener('keydown',e=>{
+ if($('#modal').open||e.ctrlKey||e.metaKey||e.altKey)return
+ if(['ArrowLeft','PageUp','ArrowRight','PageDown'].includes(e.key)){
+  e.preventDefault();goto(page+(['ArrowLeft','PageUp'].includes(e.key)?-1:1))
+ }
+})
+render()
+</script>
+</body></html>

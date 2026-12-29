@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { canOperate, state } from '@/store'
 import { openModal, toast } from '@/ui'
 import { money, displayTime } from '@/lib/format'
@@ -11,9 +10,9 @@ import PublishConfirmModal from '@/components/modals/PublishConfirmModal.vue'
 import OrderModal from '@/components/modals/OrderModal.vue'
 import ChannelDetailModal from '@/components/modals/ChannelDetailModal.vue'
 
-const router = useRouter()
 const query = ref('')
 const TABS = ['渠道资源', '发布工单']
+const localCount = computed(() => state.orders.filter(o => o.status === '本地已发布').length)
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -36,7 +35,7 @@ const orderTotal = computed(() => state.orders
   .filter(order => order.status !== '已作废')
   .reduce((sum, order) => sum + Number(order.cost || 0), 0))
 
-const toneOf = status => status === '已登记发布' ? 'success' : status === '已作废' ? 'danger' : 'warning'
+const toneOf = status => ['已登记发布', '本地已发布'].includes(status) ? 'success' : status === '已作废' ? 'danger' : 'warning'
 
 function toggle(id) {
   const index = state.selectedChannels.indexOf(id)
@@ -57,12 +56,10 @@ function openPublish() {
 </script>
 
 <template>
-  <PageHeading title="精准发稿" desc="选择渠道、创建内部工单，登记发布链接或作废待处理工单。">
-    <button class="button" type="button" @click="router.push({ name: 'attribution' })"><Icon name="attribution" />查看投放归因</button>
-    <button class="button primary" type="button" @click="smartPlan"><Icon name="sparkles" />生成媒体方案</button>
+  <PageHeading title="精准发稿" desc="本机文章在循证写作中发布。外部渠道先创建工单，发布后登记公开链接。">
+    <a class="button" href="/read" target="_blank" rel="noopener">智行观察 · 本机已发布 {{ localCount }} 篇 ↗</a>
   </PageHeading>
-
-  <Tabs :items="TABS" :model-value="state.distributionTab" @update:model-value="state.distributionTab = $event" />
+  <Tabs :items="TABS" :model-value="state.distributionTab" @update:model-value="state.distributionTab = $event; query = ''" />
 
   <template v-if="state.distributionTab === '渠道资源'">
     <div class="channel-layout">
@@ -76,8 +73,8 @@ function openPublish() {
             <select v-model="state.channelType" class="select" aria-label="渠道类型">
               <option v-for="type in types" :key="type">{{ type }}</option>
             </select>
-            <button class="button small" type="button" @click="smartPlan"><Icon name="sparkles" />智能组合</button>
-            <span class="form-help">全平台公共资源，不随品牌切换</span>
+            <button class="button small" v-if="state.channels.some(c => c.recommended)" type="button" @click="smartPlan">选中全部推荐渠道</button>
+            <span class="form-help">所有品牌共用渠道</span>
           </div>
           <div v-if="state.channels.length" class="table-wrap">
             <table>
@@ -87,21 +84,23 @@ function openPublish() {
               <tbody>
                 <tr v-for="channel in filtered" :key="channel.id">
                   <td>
-                    <input class="checkbox" type="checkbox" :checked="state.selectedChannels.includes(channel.id)"
-                           :aria-label="`选择 ${channel.name}`" @change="toggle(channel.id)">
+                    <label class="check-target">
+                      <input class="checkbox" type="checkbox" :checked="state.selectedChannels.includes(channel.id)"
+                             :aria-label="`选择 ${channel.name}`" @change="toggle(channel.id)">
+                    </label>
                   </td>
                   <td>
                     <div class="channel-name">
                       <span class="channel-logo">{{ channel.name.slice(0, 1) }}</span>
                       <div>
                         <span class="table-title">{{ channel.name }}</span>
-                        <span v-if="channel.recommended" class="recommend-tag">智能推荐</span>
+                        <span v-if="channel.recommended" class="recommend-tag">推荐</span>
                         <small class="table-sub">{{ channel.auth }}</small>
                       </div>
                     </div>
                   </td>
                   <td>{{ channel.type }}</td>
-                  <td><strong>{{ channel.citations }}</strong><small class="table-sub">近 30 天</small></td>
+                  <td><strong>{{ channel.type === '自有渠道' ? '—' : channel.citations }}</strong><small class="table-sub">近 30 天</small></td>
                   <td><span class="positive">{{ channel.rate }}</span></td>
                   <td><div class="engine-pref"><span v-for="engine in channel.engines" :key="engine" class="engine-chip">{{ engine }}</span></div></td>
                   <td><strong>¥{{ money(channel.price) }}</strong><small class="table-sub">/ 篇</small></td>
@@ -125,7 +124,6 @@ function openPublish() {
         <div class="card-header">
           <div>
             <h3 class="card-title">已选渠道 <span class="cart-count">{{ selected.length }}</span></h3>
-            <p class="card-subtitle">按渠道列出预估费用</p>
           </div>
           <button v-if="selected.length" class="card-link" type="button" @click="state.selectedChannels = []">清空</button>
         </div>
@@ -136,8 +134,7 @@ function openPublish() {
             <button type="button" aria-label="移除" @click="toggle(channel.id)"><Icon name="close" /></button>
           </div>
           <div v-if="!selected.length" class="cart-empty">
-            <Icon name="cart" />
-            <p>勾选左侧渠道<br>或使用智能渠道组合</p>
+            <p>选择渠道后可查看预估费用。</p>
           </div>
           <div class="cart-summary">
             <div class="cart-summary-row"><span>内容发布</span><span>{{ selected.length }} 个工单</span></div>
@@ -146,7 +143,7 @@ function openPublish() {
             <button class="button primary" type="button" :disabled="!selected.length" @click="openPublish">
               <Icon name="send" />审核并创建工单
             </button>
-            <p class="form-help" style="text-align:center">工单用于内部跟踪，不等同于已被 AI 引用</p>
+            <p class="form-help">创建工单只做内部登记，不会自动发布。</p>
           </div>
         </div>
       </aside>
@@ -170,6 +167,7 @@ function openPublish() {
               <tr v-for="order in orders" :key="order.id">
                 <td>
                   <strong class="table-title">{{ order.articleTitle }}</strong>
+                  <a v-if="order.status === '本地已发布'" :href="order.publicationUrl" target="_blank" rel="noopener">查看本机文章 ↗</a>
                   <small class="table-sub mono">{{ order.code }}</small>
                 </td>
                 <td>{{ order.channelName }}</td>
@@ -185,8 +183,18 @@ function openPublish() {
             </tbody>
           </table>
         </div>
-        <div v-else class="empty-state">当前品牌暂无发布工单。</div>
+        <div v-else class="empty-state">{{ query.trim() ? '没有匹配的工单。' : '当前品牌暂无发布工单。' }}</div>
       </div>
     </article>
   </template>
 </template>
+
+<style scoped>
+.channel-layout .channel-logo { border-radius: var(--radius-sm); color: var(--ink); background: var(--surface-soft); }
+.channel-layout .recommend-tag { border-radius: 5px; font-size: 11px; }
+.selection-cart .cart-count { font-size: 12px; color: var(--muted); background: var(--surface-soft); }
+.selection-cart .cart-summary-row, .selection-cart .cart-item > span, .selection-cart .cart-empty { font-size: 13px; }
+.selection-cart .cart-item strong { font-size: 13px; font-weight: 600; }
+.selection-cart .cart-summary-row.total strong { font-size: 19px; color: var(--ink); }
+.selection-cart .cart-empty { padding: 16px 0; color: var(--muted); }
+</style>

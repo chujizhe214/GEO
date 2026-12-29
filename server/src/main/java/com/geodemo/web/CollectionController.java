@@ -36,6 +36,7 @@ import java.util.Map;
 @RequestMapping("/api")
 public class CollectionController {
 
+    private final com.geodemo.service.MonitoringPlatforms platforms;
     private final CollectionService collection;
     private final MetricsService metricsService;
     private final PromptResponseRepository responses;
@@ -45,10 +46,11 @@ public class CollectionController {
     private final OpenAiCompatClient client;
     private final WorkspaceAccess access;
 
-    public CollectionController(CollectionService collection, MetricsService metricsService,
+    public CollectionController(com.geodemo.service.MonitoringPlatforms platforms, CollectionService collection, MetricsService metricsService,
                                 PromptResponseRepository responses, CitationRepository citations,
                                 EngineProperties engineProperties, EngineKeyStore keyStore,
                                 OpenAiCompatClient client, WorkspaceAccess access) {
+        this.platforms=platforms;
         this.collection = collection;
         this.metricsService = metricsService;
         this.responses = responses;
@@ -57,6 +59,12 @@ public class CollectionController {
         this.keyStore = keyStore;
         this.client = client;
         this.access = access;
+    }
+
+    @GetMapping("/bench")
+    public Map<String,Object> bench(@RequestParam Long brandId) {
+        access.requireBrand(brandId);
+        return Map.of("choices",platforms.choices(),"batches",platforms.batches(brandId));
     }
 
     /** 触发一次真实采集 */
@@ -112,6 +120,9 @@ public class CollectionController {
                 ref.put("domain", citation.domain);
                 ref.put("channelType", citation.channelType);
                 ref.put("title", citation.title);
+                ref.put("origin",citation.origin);
+                ref.put("id",citation.id);
+                ref.put("snippet",citation.snippet);
                 refs.add(ref);
             }
 
@@ -129,7 +140,7 @@ public class CollectionController {
             item.put("latencyMs", response.latencyMs);
             item.put("tokensIn", response.tokensIn);
             item.put("tokensOut", response.tokensOut);
-            item.put("error", response.errorMessage);
+            item.put("error", response.effectiveError());
             item.put("collectedAt", response.collectedAt);
             item.put("demoSeed", response.demoSeed);
             item.put("citations", refs);
@@ -154,6 +165,9 @@ public class CollectionController {
             list = list.stream().filter(c -> engine.equals(c.engine)).toList();
         }
 
+        long candidates=list.stream().filter(c->"SEARCH_RESULT".equals(c.origin)).count();
+        long textUrls=list.stream().filter(c->"TEXT_URL".equals(c.origin)).count();
+        list=list.stream().filter(c->"CITED".equals(c.origin)).toList();
         Map<String, Integer> byDomain = new LinkedHashMap<>();
         for (Citation citation : list) {
             byDomain.merge(citation.domain == null ? "未知" : citation.domain, 1, Integer::sum);
@@ -161,16 +175,18 @@ public class CollectionController {
         List<Map<String, Object>> domains = new ArrayList<>();
         byDomain.entrySet().stream()
                 .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
-                .limit(20)
                 .forEach(e -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("domain", e.getKey());
+                    m.put("channelType", com.geodemo.service.AnswerAnalyzer.classifyChannel(e.getKey()));
                     m.put("count", e.getValue());
                     domains.add(m);
                 });
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("total", list.size());
+        body.put("candidates",candidates);
+        body.put("textUrls",textUrls);
         body.put("domains", domains);
         return body;
     }

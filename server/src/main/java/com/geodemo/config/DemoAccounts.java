@@ -35,7 +35,7 @@ public class DemoAccounts implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        var ids = brands.findAll(Sort.by("id")).stream().limit(2).map(brand -> brand.id).toList();
+        var ids = brands.findAll(Sort.by("id")).stream().filter(b -> b.competitorOf == null).limit(2).map(brand -> brand.id).toList();
         if (ids.isEmpty()) {
             return;
         }

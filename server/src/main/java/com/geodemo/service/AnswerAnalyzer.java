@@ -90,25 +90,18 @@ public final class AnswerAnalyzer {
      * 遇到重新从 1 开始、类型变化或小节标题即断开。
      */
     static int rankOf(String answer, int position) {
+        int startOfLine = answer.lastIndexOf('\n', position) + 1;
+        int endOfLine = answer.indexOf('\n', position);
+        String line = answer.substring(startOfLine, endOfLine < 0 ? answer.length() : endOfLine).strip();
+        var table = Pattern.compile("^\\|\\s*(\\d{1,2})\\s*\\|").matcher(line);
+        if (table.find()) return Integer.parseInt(table.group(1));
+        // 无明确序号的段落、表头和列表外的补充文字不授予第一名。
         List<Marker> markers = markers(answer);
-        if (markers.isEmpty()) {
-            return 1;
-        }
         int last = -1;
         for (int i = 0; i < markers.size(); i++) {
-            if (markers.get(i).start() <= position) {
-                last = i;
-            } else {
-                break;
-            }
+            if (markers.get(i).start() == startOfLine) { last = i; break; }
         }
-        if (last < 0) {
-            return 1;
-        }
-        // 品牌出现在小节标题之后、第一个列表项之前，视为该节的首项
-        if (markers.get(last).kind() == KIND_HEADING) {
-            return 1;
-        }
+        if (last < 0 || markers.get(last).kind() == KIND_HEADING) return 0;
 
         Marker marker = markers.get(last);
         // 编号项：直接采用它字面的编号。
@@ -142,7 +135,7 @@ public final class AnswerAnalyzer {
      * 但 ** 之后必须紧跟数字，避免把「**重要**」这类加粗误判成编号。
      */
     private static final Pattern ARABIC_ITEM = Pattern.compile(
-            "^\\s*(?:#{1,6}\\s*)?(?:\\*\\*|__)?\\s*(\\d{1,2})\\s*[.、)）]"
+            "^\\s*(?:#{1,6}\\s*)?(?:\\*\\*|__)?\\s*(?:第\\s*)?(\\d{1,2})\\s*[.、)）名位．]"
                     + "|^\\s*(?:#{1,6}\\s*)?(?:\\*\\*|__)?\\s*[（(]\\s*(\\d{1,2})\\s*[)）]");
 
     /** 「-」「*」「•」等项目符号，必须跟空格，避免误伤 **加粗** 与分隔线 */
@@ -157,7 +150,7 @@ public final class AnswerAnalyzer {
         int lineStart = 0;
         for (String line : answer.split("\\r?\\n", -1)) {
             Matcher heading = CN_HEADING.matcher(line);
-            Matcher arabic = ARABIC_ITEM.matcher(line);
+            Matcher arabic = ARABIC_ITEM.matcher(line.replaceFirst("^\\s*[✅✔☑⚠]\\uFE0F?\\s*",""));
             Matcher bullet = BULLET_ITEM.matcher(line);
             if (heading.find()) {
                 out.add(new Marker(lineStart, KIND_HEADING, null));
@@ -167,7 +160,9 @@ public final class AnswerAnalyzer {
             } else if (bullet.find()) {
                 out.add(new Marker(lineStart, KIND_BULLET, null));
             }
-            lineStart += line.length() + 1;
+            lineStart += line.length();
+            if (answer.startsWith("\r\n",lineStart)) lineStart++;
+            lineStart++;
         }
         return out;
     }

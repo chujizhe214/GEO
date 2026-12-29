@@ -20,6 +20,7 @@ import java.util.List;
  * 目录里的引用次数与单价是样例值，用于演示渠道比较与预算测算，
  * 不代表真实媒体报价。
  */
+@org.springframework.context.annotation.Profile("!real")
 @Component
 @Order(11)
 public class ChannelSeed implements CommandLineRunner {

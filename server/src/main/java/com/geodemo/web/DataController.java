@@ -42,10 +42,11 @@ public class DataController {
     private final PromptResponseRepository responses;
     private final WorkspaceAccess access;
     private final boolean defenseMode;
+    private final com.geodemo.repo.TaskRepository tasks;
 
     public DataController(BrandRepository brands, QuestionRepository questions, ChannelRepository channels,
                           ArticleRepository articles, PromptResponseRepository responses,
-                          WorkspaceAccess access, @Value("${geodemo.defense-mode:false}") boolean defenseMode) {
+                          com.geodemo.repo.TaskRepository tasks, WorkspaceAccess access, @Value("${geodemo.defense-mode:false}") boolean defenseMode) {
         this.brands = brands;
         this.questions = questions;
         this.channels = channels;
@@ -53,6 +54,7 @@ public class DataController {
         this.responses = responses;
         this.access = access;
         this.defenseMode = defenseMode;
+        this.tasks = tasks;
     }
 
     @GetMapping("/bootstrap")
@@ -166,6 +168,9 @@ public class DataController {
         List<MonitorQuestion> existing = questions.findByBrandIdOrderByIdAsc(request.brandId());
         Set<String> retained = new LinkedHashSet<>();
         var removed = existing.stream().filter(question -> !texts.contains(question.text) || !retained.add(question.text)).toList();
+        if (removed.stream().anyMatch(q -> tasks.existsByBrandIdAndQuestionId(request.brandId(),q.id))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"已有任务引用该问题，请保留原问题并另加新问题");
+        }
         questions.deleteAll(removed);
         List<MonitorQuestion> added = texts.stream().filter(text -> !retained.contains(text)).map(text -> {
             var question = new MonitorQuestion(request.brandId(), text, "自定义", 0, 0, 0, 0);

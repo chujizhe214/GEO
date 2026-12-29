@@ -1,4 +1,5 @@
 <script setup>
+import BrandLogo from '@/components/BrandLogo.vue'
 import { closeModal, openModal } from '@/ui'
 import { canOperate, openBrand, state } from '@/store'
 import ModalShell from '../ModalShell.vue'
@@ -22,7 +23,7 @@ async function choose(brand) {
     <div class="brand-options">
       <button v-for="brand in state.brands" :key="brand.id" class="brand-option"
               :class="{ active: brand.name === state.brand?.name }" type="button" @click="choose(brand)">
-        <span class="brand-avatar" :style="{ background: brand.color, color: brand.ink }">{{ brand.avatar }}</span>
+        <BrandLogo :brand="brand"/>
         <span><strong>{{ brand.name }}</strong><small>{{ brand.industry }} · 独立工作台</small></span>
         <Icon :name="brand.name === state.brand?.name ? 'check' : 'chevron'" />
       </button>

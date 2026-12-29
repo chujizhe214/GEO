@@ -32,9 +32,11 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/health", "/api/session/csrf", "/api/session/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/brands", "/api/tasks", "/api/topics").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/tasks/*/draft", "/api/studio/*/draft", "/api/rewrite/*/draft").hasRole("EDITOR")
                         .requestMatchers("/api/orders", "/api/orders/**").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.DELETE, "/api/demo-samples").hasRole("OPERATOR")
-                        .requestMatchers(HttpMethod.POST, "/api/collect").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/strategy/**", "/api/collect", "/api/field", "/api/lab", "/api/rewrite", "/api/rewrite/*/stop", "/api/optimization", "/api/optimization/*/stop", "/api/optimization/*/repeat").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/reindex").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.PUT, "/api/questions").hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/articles/*/review").hasRole("OPERATOR")

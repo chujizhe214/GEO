@@ -41,7 +41,7 @@ async function submit() {
     <div class="form-group">
       <label class="form-label">所属行业</label>
       <input class="input" :value="industry || '未填写'" readonly>
-      <div class="form-help">沿用当前工作台的行业，只有同行业品牌才会进入竞争格局</div>
+      <div class="form-help">仅当前工作台会使用这个竞品</div>
     </div>
     <template #footer>
       <button class="button" type="button" @click="closeModal">取消</button>

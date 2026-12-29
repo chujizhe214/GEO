@@ -1,0 +1,242 @@
+// Local, read-only browser verification for the real operator workbench. Does not call a model.
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const path=require('node:path')
+const crypto=require('node:crypto')
+const {pathToFileURL}=require('node:url')
+const {chromium}=require('playwright')
+const folder=path.resolve(__dirname,process.env.GEO_CHECK_OUTPUT||'../output/知域GEO/策略实验室实测')
+const study=Number(process.argv[2]||4)
+const url='http://127.0.0.1:8085'
+// Exercise navigation and layout against the logged-in workspace without starting a new run.
+async function checkWorkspace(page, btn, product) {
+  const changes=[]
+  page.on('request',r=>{
+    if(new URL(r.url()).pathname.startsWith('/api/') && !['GET','HEAD','OPTIONS'].includes(r.method())) {
+      changes.push([r.method(),new URL(r.url()).pathname])
+    }
+  })
+  async function fits() {
+    const [body,viewport] = await page.evaluate(()=>[document.body.scrollWidth, document.documentElement.clientWidth])
+    assert.ok(body <= viewport, page.url()+' width '+body+' > '+viewport)
+    assert.ok(await page.evaluate(()=>{
+      const links=document.querySelector('.section-links')
+      const header=document.querySelector('.global-bar')
+      return header.scrollWidth<=header.clientWidth+1 && (!links || links.scrollWidth<=links.clientWidth+1)
+    }), 'Navigation overflow at '+viewport+'px on '+page.url())
+  }
+  await page.setViewportSize({width:1366,height:768})
+  await page.goto(url+'/')
+  await page.waitForSelector('.home-hero')
+  await page.waitForURL('**/#/home')
+  assert.equal(await page.locator('.brand-home .imprint').innerText(),product)
+  assert.ok((await page.locator('.home-intro').textContent()).startsWith(product))
+  assert.ok((await page.title()).endsWith(product))
+  assert.equal(await page.locator('.rail').count(),0)
+  assert.deepEqual(await page.locator('.home-nav a').allTextContents(),
+    ['首页','知域 Agent','品牌监测','策略实验室','内容管理','公网验证'])
+  await page.locator('.open-agent').click()
+  await page.waitForSelector('#auto-question')
+  await page.waitForURL('**/#/autopilot')
+  assert.deepEqual(await page.locator('#main-nav button').evaluateAll(links=>links.map(l=>l.getAttribute('aria-label'))),
+    ['首页','研究工作台','品牌监测','策略实验室','内容管理','公网验证'])
+  assert.deepEqual(await page.locator('#main-nav a').allTextContents(),['自主优化','数据快查'])
+  await btn('收起侧栏').click()
+  assert.ok(!(await page.locator('.rail').isVisible()))
+  await btn('显示侧栏').click()
+  assert.ok(await page.locator('.rail').isVisible())
+  await btn('首页').click()
+  await page.locator('.enter-studio').click()
+  await page.waitForURL('**/#/agent')
+  await page.waitForSelector('#agent-request')
+  await btn('首页').click()
+  await page.waitForSelector('.home-hero')
+  assert.equal(await page.locator('.home-tool').count(),3)
+  await page.locator('.optical-lens canvas.ready, .optical-lens img').waitFor({state:'visible'})
+  const homeRate=await page.locator('.summary-copy strong').textContent()
+  for (const [index, writing] of [[0,false],[1,true]]) {
+    await page.locator('.home-tool').nth(index).click()
+    await page.waitForSelector('#agent-request')
+    await page.waitForSelector('.preset-cards [aria-pressed="true"]')
+    assert.ok((await page.locator('#agent-request').inputValue()).length)
+    assert.equal(await page.getByRole('switch',{name:'写稿与核稿'}).isChecked(),writing)
+    assert.equal(await page.locator('.run-report').count(),0)
+    await btn('首页').click()
+  }
+  await page.locator('.home-tool').nth(2).click()
+  await page.waitForSelector('.strategy .labtabs')
+  await btn('首页').click()
+  await page.getByRole('link',{name:'历史任务'}).click()
+  await page.waitForSelector('.run-list .history,.run-list>small:not(:has-text("正在读取"))')
+  if (await page.locator('.history').count()) {
+    await page.waitForSelector('.run-report .agent-reply')
+    assert.equal(await page.locator('.run-report .signature b').first().textContent(),'知域 Agent')
+    assert.equal(await page.locator('.run-report .reply-caret').count(),0,'History should appear without replaying the animation')
+    await page.locator('.run-report .trace-panel>summary').click()
+    if (await page.locator('.timeline details').count()) {
+      await page.locator('.timeline summary').first().click()
+      assert.ok(await page.locator('.timeline details pre').first().isVisible())
+    }
+    if (await btn('继续追问').isVisible()) {
+      await btn('继续追问').click()
+      await page.waitForSelector('#agent-request')
+      assert.equal(await page.locator('#agent-request').inputValue(),'')
+      await btn('取消追问').click()
+    }
+  }
+  await btn('品牌监测').click()
+  await page.waitForSelector('.geo-stats')
+  await page.waitForSelector('.spot-actions a')
+  const heading = page.locator('.page-heading')
+  const days = Number((await heading.getByLabel('统计周期').inputValue()).match(/\d+/)[0])
+  const {exposure, trendPoints} = await page.evaluate(async days=>{
+    const response=await fetch('/api/overview?brandId=1&days='+days)
+    return response.json()
+  },days)
+  if (exposure?.answers) {
+    const rate = Number((100 * exposure.hits / exposure.answers).toFixed(1))
+    assert.equal(await page.locator('[data-metric="answer"] strong').textContent(),rate+'%')
+    assert.equal(homeRate,rate+'%')
+  }
+  await btn('指标说明').click()
+  assert.ok(await page.locator('#definitions').isVisible())
+  await btn('指标说明').click()
+  await btn('回答量').click()
+  assert.equal(await page.locator('.plot .bar').count(),trendPoints.length)
+  await btn('问题提及率').click()
+  await btn('账号设置').click()
+  await page.waitForSelector('.guide')
+  await page.keyboard.press('Escape')
+  await fits()
+  const latest = await page.locator('.spot-actions a').first().getAttribute('href')
+  if (await btn('上一次盲测').isVisible()) {
+    await btn('上一次盲测').click()
+    assert.notEqual(await page.locator('.spot-actions a').first().getAttribute('href'),latest)
+    await btn('下一次盲测').click()
+    assert.equal(await page.locator('.spot-actions a').first().getAttribute('href'),latest)
+  }
+  await page.locator('.spot-actions a').first().click()
+  await page.waitForSelector('.strategy')
+  if (await page.locator('.spotlight').count()) throw Error('Navigation to strategy failed')
+  await page.keyboard.press('Control+k')
+  await page.waitForSelector('[data-search-row]:focus')
+  await page.keyboard.insertText('GEO Agent')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#agent-request')
+  await page.locator('.preset-cards button').first().click()
+  assert.ok((await page.locator('#agent-request').inputValue()).length)
+  await btn('品牌监测').click()
+  await page.getByRole('link',{name:'中立监测',exact:true}).first().click()
+  await page.waitForSelector('.monitor-list')
+  assert.ok(await page.locator('.monitor-list').evaluate(t=>t.scrollWidth<=t.clientWidth+1))
+  await page.getByRole('link',{name:'多模型监测',exact:true}).click()
+  await page.waitForURL('**/#/bench')
+  assert.equal(await page.locator('#main-nav [aria-current="page"]').getAttribute('aria-label'),'品牌监测')
+  await page.getByRole('link',{name:'中立监测',exact:true}).click()
+  await page.waitForSelector('.monitor-list')
+  for (const width of [320,390,768]) {
+    await page.setViewportSize({width,height:844})
+    assert.ok(await page.locator('.mobile-tabs').isVisible())
+    for(const [name, selector] of [['首页','.home-hero'],['品牌监测','.geo-stats'],['策略实验室','.strategy .labtabs'],['研究工作台','#agent-request']]) {
+      await btn('打开菜单').click()
+      await btn(name).click()
+      await page.waitForSelector(selector)
+      if(name==='首页') assert.ok(await page.locator('.mobile-tabs').isHidden())
+      await fits()
+    }
+  }
+  assert.deepEqual(changes,[])
+  console.log('PASS · home, Agent presets and history, overview ratios, trends, navigation and responsive layout')
+}
+async function main(){
+  fs.mkdirSync(folder,{recursive:true})
+  const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+  try {
+    const page=await browser.newPage({viewport:{width:1440,height:920},locale:'zh-CN'})
+    page.setDefaultTimeout(8000)
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    await page.goto(url+'/#/strategy?study='+study)
+    await page.waitForSelector('#login-username')
+    const product=await page.locator('.brand-home .imprint:visible').innerText()
+    assert.equal(product,'知域 GEO')
+    assert.ok(product.trim() && (await page.locator('#login-title').textContent()).includes(product))
+    assert.ok((await page.locator('meta[name="description"]').getAttribute('content')).includes(product))
+    assert.equal(new URL(page.url()).origin,url)
+    const cfg=fs.readFileSync(path.resolve(__dirname,'server/src/main/resources/application.yml'),'utf8')
+    const key=process.env.GEO_OPERATOR_PASSWORD||cfg.match(/GEO_OPERATOR_PASSWORD:([^}]+)/)?.[1]
+    assert.ok(key)
+    await page.fill('#login-username','operator')
+    await page.fill('#login-password',key)
+    await page.locator('.login-card button[type=submit]').click()
+    await page.waitForSelector('.strategy .recent')
+    const api=await page.evaluate(async id=>await (await fetch('/api/strategy?brandId=1&studyId='+id)).json(),study)
+    assert.ok(api.plan&&api.history.length)
+    for (const item of [api.plan,...api.archives]) {
+      assert.equal(crypto.createHash('sha256').update(item.snapshot).digest('hex'),item.digest)
+      const src=JSON.parse(item.snapshot)
+      assert.ok(src.facts.length&&src.corpus.length)
+      assert.ok(src.facts.every(f=>f.sha256&&f.excerpt&&f.url.startsWith('https://')))
+    }
+    const digestSet=new Set([api.plan.digest,...api.archives.map(a=>a.digest)])
+    const btn=name=>page.getByRole('button',{name,exact:true}).first()
+    await btn('知识版本').click()
+    assert.equal(await page.locator('.strategy summary').filter({hasText:/^F\d+/}).count(),JSON.parse(api.plan.snapshot).facts.length)
+    await btn('信源回测').click()
+    const sourceText=await page.locator('.strategy').innerText()
+    assert.match(sourceText,/跟踪|采集日/)
+    await btn('实验记录').click()
+    assert.equal(await page.locator('.historyrow').count(),api.history.length)
+    await btn('现场实验').click()
+    const offline=await browser.newContext({offline:true})
+    for (const row of api.history) {
+      assert.ok(digestSet.has(row.digest))
+      if (!row.snapshot||row.status!=='完成') continue
+      const snap=JSON.parse(row.snapshot)
+      await page.locator('.recent').selectOption(String(row.id))
+      await btn('答辩模式').click()
+      assert.equal(await page.locator('.presenting .tinted').count(),4)
+      assert.equal(await page.locator('.presenting .report-brand strong').textContent(),product)
+      assert.ok(await page.locator('.presenting .report-brand img').evaluate(img=>img.naturalWidth>0))
+      const citations=page.locator('.presenting .output a.doc-ref')
+      const references=await citations.count()
+      if (references) {
+        const first=citations.first()
+        const target=await first.getAttribute('href')
+        await first.click()
+        assert.ok(await page.locator(target).isVisible())
+        assert.equal(await page.evaluate(()=>document.activeElement.id),target.slice(1))
+      }
+      for (const [idx,side] of [snap.before,snap.after].entries()){
+        const data=page.locator('.presenting .tinted').nth(idx)
+        assert.ok((await data.innerText()).includes('第 '+side.position+' 名'))
+        if(row.mode==='LIVE')assert.equal((await data.locator('.raw-answer').textContent()).trim(),side.answer.answer.trim())
+      }
+      const [download]=await Promise.all([page.waitForEvent('download'),btn('导出实验').click()])
+      assert.equal(download.suggestedFilename(),product+'-实验-'+row.id+'.html')
+      const output=path.join(folder,'GEO实验-'+row.id+'.html')
+      await download.saveAs(output)
+      const proof=await offline.newPage()
+      await proof.goto(pathToFileURL(output).href)
+      assert.ok((await proof.title()).startsWith(product))
+      assert.ok(await proof.locator('h1 img').evaluate(img=>img.src.startsWith('data:image/svg+xml') && img.naturalWidth>0))
+      assert.ok((await proof.locator('h1').first().textContent()).startsWith(product))
+      assert.equal(await proof.locator('script,iframe').count(),0)
+      assert.ok((await proof.locator('body').innerText()).includes(row.digest))
+      assert.equal(await proof.locator('.output a.doc-ref').count(),references)
+      assert.ok(await proof.locator('.output a.doc-ref').evaluateAll(links=>links.every(link=>{
+        const source=document.getElementById(link.hash.slice(1))
+        return source && source.closest('.tinted')===link.closest('.tinted')
+      })))
+      if(row.mode==='LIVE')assert.equal(await proof.locator('.output').count(),2)
+      await proof.close()
+      await page.keyboard.press('Escape')
+      assert.equal(await page.locator('.presenting').count(),0)
+      console.log('Verified',row.id,row.mode,row.action,row.calls,'requests')
+    }
+    if (process.argv.includes('--workspace')) await checkWorkspace(page,btn,product)
+    assert.deepEqual(errors,[])
+    console.log('PASS ·',api.history.length,'records ·',api.archives.length+1,'versions ·',folder)
+  } finally {await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

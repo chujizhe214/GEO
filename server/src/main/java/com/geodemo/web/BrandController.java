@@ -41,8 +41,10 @@ public class BrandController {
     private final BrandRepository brands;
     private final QuestionRepository questions;
     private final WorkspaceAccess access;
+    private final com.geodemo.repo.AccountRepository accounts;
 
-    public BrandController(BrandRepository brands, QuestionRepository questions, WorkspaceAccess access) {
+    public BrandController(BrandRepository brands, QuestionRepository questions, WorkspaceAccess access, com.geodemo.repo.AccountRepository accounts) {
+        this.accounts=accounts;
         this.brands = brands;
         this.questions = questions;
         this.access = access;
@@ -63,7 +65,13 @@ public class BrandController {
             throw bad("所属行业请控制在 40 字以内");
         }
         // 同名校验必须挡在入库前：品牌名称是回答里识别提及的依据，重名会让两个工作台的采集结果互相污染
-        if (brands.existsByNameIgnoreCase(name)) {
+        if (Boolean.TRUE.equals(request.competitor())) {
+            access.requireBrand(request.brandId());
+            Brand owner = brands.findForUpdate(request.brandId()).orElseThrow();
+            if (owner.name.equalsIgnoreCase(name) || brands.findByCompetitorOf(owner.id).stream()
+                    .anyMatch(b -> name.equalsIgnoreCase(b.name))) throw bad("当前工作台已有此品牌");
+            industry = owner.industry;
+        } else if (brands.existsByNameIgnoreCaseAndCompetitorOfIsNull(name)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "已有同名品牌工作台，请换一个名称");
         }
         List<String> texts = normalizeQuestions(request.questions());
@@ -72,12 +80,28 @@ public class BrandController {
         Brand brand = new Brand(name, industry.isEmpty() ? "未填写" : industry,
                 name.substring(0, 1), palette[0], palette[1], texts.size(), 0);
         brand.aliases = normalizeAliases(request.aliases());
+        if (request.website()!=null && !request.website().isBlank()) {
+            try {
+                var uri=java.net.URI.create(request.website().strip());
+                if (uri.getHost()==null || !"https".equals(uri.getScheme()) || uri.getUserInfo()!=null || uri.toASCIIString().length()>255)
+                    throw bad("请输入有效的 HTTPS 官网地址");
+                brand.website=uri.toASCIIString();
+            } catch (IllegalArgumentException e) { throw bad("官网地址格式有误"); }
+        }
+        if (Boolean.TRUE.equals(request.competitor())) brand.competitorOf = request.brandId();
         brand = brands.save(brand);
 
         // 竞品只作为「竞争格局」的被比对对象：不挂到账号名下，因此不会出现在工作台切换器里，
         // 也不需要为它准备监控问题。只有品牌声量统计会用到它。
         if (!Boolean.TRUE.equals(request.competitor())) {
             access.attachBrand(brand.id);
+            if (request.editor()!=null && !request.editor().isBlank()) {
+                var editor=accounts.findByUsername(request.editor().strip())
+                        .filter(a->a.role==com.geodemo.domain.WorkspaceAccount.Role.EDITOR)
+                        .orElseThrow(()->bad("指定的编辑账号不可用"));
+                editor.brandIds.add(brand.id);
+                accounts.save(editor);
+            }
         } else {
             return brand;
         }
@@ -139,5 +163,5 @@ public class BrandController {
     }
 
     public record CreateBrandRequest(String name, String industry, String aliases,
-                                     List<String> questions, Boolean competitor) { }
+                                     List<String> questions, Boolean competitor, Long brandId, String website, String editor) { }
 }

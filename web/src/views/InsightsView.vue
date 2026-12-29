@@ -1,10 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { changeDate, refreshOverview, state } from '@/store'
+import { changeDate, state } from '@/store'
 import { openModal } from '@/ui'
-import { computeStability, STABILITY_SERIES } from '@/lib/algorithms'
-import { engineClass } from '@/lib/nav'
+import { computeStability, STABILITY_SERIES, classifyDomainType } from '@/lib/algorithms'
 import PageHeading from '@/components/PageHeading.vue'
 import Icon from '@/components/Icon.vue'
 import StabilityModal from '@/components/modals/StabilityModal.vue'
@@ -19,19 +18,17 @@ const metricDelta = key => Number((overview.value?.metrics || []).find(item => i
 
 const mention = computed(() => metricVal('mention'))
 const top3 = computed(() => metricVal('top3'))
-const visibility = computed(() => metricVal('visibility'))
 const health = computed(() => metricVal('health'))
 
 const questions = computed(() => state.questions || [])
 const pending = computed(() => questions.value.filter(item => item.pendingCollection))
-const measured = computed(() => questions.value.filter(item => !item.pendingCollection))
 const engines = computed(() => overview.value?.engines || [])
 
 const channels = computed(() => {
   const byType = new Map()
   let total = 0
   ;(state.citations.domains || []).forEach(item => {
-    const type = item.channelType || '其他'
+    const type = item.channelType || classifyDomainType(item.domain)
     const count = Number(item.count) || 0
     byType.set(type, (byType.get(type) || 0) + count)
     total += count
@@ -42,118 +39,101 @@ const channels = computed(() => {
 })
 
 const findings = computed(() => {
-  const list = []
+  const items = []
+  const change = metricDelta('mention')
+  const counts = overview.value?.exposure
   if (mention.value > top3.value) {
-    list.push(['high', 'P0 · 优先处理', '被提及但未进首选推荐位',
-      `提及率 ${mention.value}% 明显高于 TOP3 推荐率 ${top3.value}%，说明品牌出现在答案里，但通常不在推荐序列的前三位。`,
-      '可核对被提及句子的上下文与引用源', 'monitoring'])
+    items.push({
+      label: '推荐位次',
+      title: counts ? `${counts.mentioned - counts.top3} 道题提及品牌，未进入前三` : '部分问题提及品牌，未进入前三',
+      detail: `问题提及率 ${mention.value}%，前三推荐率 ${top3.value}%。可核对原文中品牌出现的位置和推荐理由。`,
+      action: '核对原文', tab: '过程存证'
+    })
+  }
+  if (overview.value?.hasComparison && change < 0) {
+    items.push({
+      label: '同期比较', title: `问题提及率下降 ${Math.abs(change)} 个百分点`,
+      detail: '与上一个等长周期比较。可核对两期问题和引用来源是否一致。', action: '查找来源', route: 'attribution'
+    })
   }
   if (top3.value < 30) {
-    list.push(['medium', 'P1 · 值得优化', 'TOP3 推荐率偏低',
-      `TOP3 推荐率 ${top3.value}%，低于 30% 的经验阈值。可优先查看排名靠后的问题，核对回答中的推荐结构。`,
-      '建议复查排名靠后的监控问题', 'monitoring'])
+    items.push({
+      label: '推荐覆盖', title: `前三推荐率为 ${top3.value}%`,
+      detail: '低于 30% 的经验阈值。可从未列位次或排名靠后的问题开始核查。', action: '查看排名', tab: '排名监测'
+    })
   }
-  if (health.value < 70) {
-    list.push(['medium', 'P1 · 值得优化', '口碑健康度偏低',
-      `健康度 ${health.value} 分（正面计 1 分、中性计 0.6 分），负面或中性提及占比较高，建议回到引用源核对具体表述。`,
-      '建议核对负面提及的来源页面', 'attribution'])
+  if (counts?.hits && health.value < 70) {
+    items.push({
+      label: '品牌口碑', title: `口碑健康度为 ${health.value} 分`,
+      detail: '低于 70 分的经验阈值。可检查中性和负面提及的样本规模及上下文。', action: '查看口碑', tab: '口碑监测'
+    })
   }
   if (pending.value.length) {
-    list.push(['low', 'P2 · 待补齐', `${pending.value.length} 条问题还没有采集样本`,
-      `已有 ${measured.value.length} 条问题完成采集，还有 ${pending.value.length} 条处于「待采集」状态，指标无法完整覆盖问题集。`,
-      '补齐后可获得更完整的问题集指标', 'monitoring'])
+    items.push({
+      label: '样本覆盖', title: `${pending.value.length} 道题尚未采集`,
+      detail: `当前工作台共 ${questions.value.length} 道题。请先采集缺失样本，再判断整体表现。`, action: '补齐采集', tab: '排名监测'
+    })
   }
-  if (metricDelta('mention') < 0) {
-    list.push(['high', 'P0 · 优先处理', '提及率环比下降',
-      `与上一等长周期相比，提及率下降 ${Math.abs(metricDelta('mention'))} 个百分点。环比基于真实数据计算，可对照同期的引用源变化排查。`,
-      '对照引用源渠道构成变化', 'attribution'])
+  if (!items.length) {
+    items.push({
+      label: '本期概况', title: '未触发监测提醒',
+      detail: `问题提及率 ${mention.value}%，前三推荐率 ${top3.value}%。后续可保持同一组问题持续监测。`, action: '查看趋势', route: 'overview'
+    })
   }
-  if (!list.length) {
-    list.push(['low', 'P2 · 保持观察', '各项指标处于健康区间',
-      `样本 ${sample.value} 条：提及率 ${mention.value}%、TOP3 ${top3.value}%、可见性 ${visibility.value} 分、健康度 ${health.value} 分，未触发任何告警规则。`,
-      '继续按周期采集以积累趋势', 'overview'])
-  }
-  return list
+  return items
 })
 
-const observations = computed(() => {
-  const list = []
-  if (measured.value.length) {
-    const coverage = Math.round(measured.value.length * 1000 / Math.max(1, questions.value.length)) / 10
-    list.push(['medium', '样本覆盖', `${measured.value.length}/${questions.value.length} 条问题已有样本`,
-      `覆盖率 ${coverage}%。${pending.value.length ? `还有 ${pending.value.length} 条问题待采集，补齐后问题集指标会更完整。` : '问题集已全部覆盖。'}`,
-      '可在「中立监测」新增问题', 'monitoring'])
-  }
-  if (channels.value.length) {
-    list.push(['low', '引用源分布', `最集中的渠道是${channels.value[0].type}`,
-      `该类型占全部引用的 ${channels.value[0].share}%（${channels.value[0].count} 次）。若过度集中在单一渠道，可考虑扩充信源结构。`,
-      '按类型查看引用明细', 'attribution'])
-  }
+const movement = computed(() => {
   const points = overview.value?.trendPoints || []
-  if (points.length >= 2) {
-    const first = Number(points[0].mentionRate) || 0
-    const last = Number(points[points.length - 1].mentionRate) || 0
-    const diff = Math.round((last - first) * 10) / 10
-    list.push(['low', '趋势方向', `提及率${diff >= 0 ? '上升' : '下降'} ${Math.abs(diff)} 个百分点`,
-      `从 ${points[0].date} 的 ${first}% 到 ${points[points.length - 1].date} 的 ${last}%，共 ${points.length} 个采样日。单点波动不代表长期趋势，需持续采集。`,
-      '查看趋势曲线', 'overview'])
-  }
-  return list
+  if (points.length < 2) return ''
+  const first = points[0], last = points.at(-1)
+  const diff = Math.round((last.mentionRate - first.mentionRate) * 10) / 10
+  const delta = diff ? `${diff > 0 ? '上升' : '下降'} ${Math.abs(diff)} 个百分点` : '持平'
+  return `${first.date} 至 ${last.date} 共 ${points.length} 个采样日，首尾两日的问题提及率${delta}（${first.mentionRate}% → ${last.mentionRate}%）。`
 })
-
-const cards = computed(() => findings.value.concat(observations.value).slice(0, 3))
+function inspect(item) {
+  if (item.tab) state.monitorTab = item.tab
+  router.push({ name: item.route || 'monitoring' })
+}
 
 const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES) : null))
 </script>
 
 <template>
-  <PageHeading title="洞察分析" desc="把排名、口碑和信源变化转化为可执行的优化任务。">
+  <PageHeading title="洞察分析" desc="按问题统计品牌提及与推荐，结合原始回答核查异常。">
     <select class="select date-button" aria-label="统计周期" :value="state.date" @change="changeDate($event.target.value)">
       <option>近 7 天</option><option>近 30 天</option><option>近 90 天</option>
     </select>
-    <button class="button" type="button" @click="refreshOverview()"><Icon name="refresh" />刷新指标</button>
-    <button class="button" type="button" @click="router.push({ name: 'agent' })"><Icon name="agent" />交给 Agent 分析</button>
+    <button class="button" type="button" @click="changeDate(state.date)"><Icon name="refresh" />刷新指标</button>
+    <button class="button" type="button" @click="router.push({ name: 'agent' })"><Icon name="agent" />打开 Agent</button>
   </PageHeading>
 
   <article v-if="!hasData" class="card">
-    <div class="card-body" style="text-align:center;padding:56px 24px">
-      <div style="margin-bottom:14px;color:var(--muted-foreground)"><Icon name="insight" :size="34" /></div>
-      <h2 class="card-title" style="margin-bottom:10px">洞察需要真实样本作为依据</h2>
-      <p class="table-sub" style="max-width:560px;margin:0 auto 20px">
-        当前品牌有 {{ questions.length }} 条监控问题，其中 {{ pending.length }} 条待采集、{{ measured.length }} 条已有样本。
-        没有采集到真实回答时，这里不会生成任何诊断结论 —— 无依据不下判断。
-      </p>
-      <button class="button primary" type="button" @click="router.push({ name: 'overview' })"><Icon name="play" />前往总览触发采集</button>
-      <p class="form-help" style="margin-top:16px">采集需要先在「引擎接入配置」里填入至少一个引擎的 API Key。</p>
+    <div class="card-body">
+      <h2 class="card-title">本期暂无真实回答</h2>
+      <p class="form-help">工作台共 {{ questions.length }} 道题，{{ pending.length }} 道待采集。请先配置引擎并采集回答，或调整统计周期。</p>
+      <button class="button primary" type="button" @click="router.push({ name: 'overview' })">前往总览采集</button>
     </div>
   </article>
 
   <template v-else>
-    <div class="opportunity-banner">
-      <span class="opportunity-icon"><Icon name="sparkles" :size="23" /></span>
-      <div class="opportunity-copy">
-        <h3>本期结论：{{ findings[0][2] }}</h3>
-        <p>{{ state.demo ? `基于 ${sample} 条内置样例、${questions.length} 条监控问题的规则判定` : `基于 ${sample} 条真实回答、${questions.length} 条监控问题的规则判定` }}。所有结论都标注了依据，不包含预测性涨幅。</p>
-      </div>
-      <button class="button" type="button" @click="router.push({ name: 'monitoring' })">查看监测明细 <Icon name="arrow" /></button>
-    </div>
-
-    <section class="grid grid-3">
-      <article v-for="(card, index) in cards" :key="index" class="card priority-card" :class="card[0]">
-        <div class="priority-head">
-          <span>{{ card[1] }}</span>
-          <Icon :name="index === 0 ? 'alert' : index === 1 ? 'target' : 'insight'" :size="17" />
-        </div>
-        <h3>{{ card[2] }}</h3>
-        <p>{{ card[3] }}</p>
-        <div class="impact-row">
-          <div><span>依据</span><strong style="display:block;margin-top:4px">{{ card[4] }}</strong></div>
-          <button class="button small" type="button" @click="router.push({ name: card[5] })">
-            去查看<Icon name="chevron" />
-          </button>
-        </div>
-      </article>
-    </section>
+    <article class="card report">
+      <header>
+        <h2 class="card-title">本期观察</h2>
+        <span>{{ sample }} 条{{ state.demo ? '内置样例' : '真实回答' }}<template v-if="overview.exposure"> · {{ overview.exposure.questions }} 道去重问题</template></span>
+      </header>
+      <ol>
+        <li v-for="item in findings" :key="item.label">
+          <span class="section-label">{{ item.label }}</span>
+          <div>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.detail }}</p>
+          </div>
+          <button type="button" class="table-action" @click="inspect(item)">{{ item.action }} <Icon name="chevron" :size="14" /></button>
+        </li>
+      </ol>
+      <footer v-if="movement">{{ movement }}</footer>
+    </article>
 
     <article v-if="stability" class="card mt-16">
       <div class="card-header">
@@ -166,24 +146,24 @@ const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES
         </span>
       </div>
       <div class="card-body">
-        <div style="display:grid;grid-template-columns:132px minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:center">
-          <div style="text-align:center">
-            <div style="font-size:42px;font-weight:500;line-height:1.05;letter-spacing:-1px">{{ stability.score }}</div>
-            <div class="form-help" style="margin-top:6px">稳定性分数</div>
-            <div class="form-help" style="font-size:11px">0 分剧烈震荡 · 100 分结构不变</div>
+        <div class="stability">
+          <div class="stability-score">
+            <strong>{{ stability.score }}</strong>
+            <div class="form-help">稳定性分数</div>
+            <div class="form-help">0 分剧烈震荡 · 100 分结构不变</div>
           </div>
-          <div class="stack" style="display:flex;flex-direction:column;gap:14px">
+          <div class="measures">
             <div>
               <div class="budget-row-head"><span>集合波动（信源进出）</span><strong>{{ stability.setVolatility.toFixed(3) }}</strong></div>
-              <span class="mini-progress"><i :style="{ width: Math.round(Math.min(stability.setVolatility * 4, 1) * 100) + '%', background: '#1a73e8' }" /></span>
+              <span class="mini-progress"><i :style="{ width: Math.round(Math.min(stability.setVolatility * 4, 1) * 100) + '%', background: 'var(--ink)' }" /></span>
             </div>
             <div>
               <div class="budget-row-head"><span>份额波动（权重偏移）</span><strong>{{ stability.weightedVolatility.toFixed(3) }}</strong></div>
-              <span class="mini-progress"><i :style="{ width: Math.round(Math.min(stability.weightedVolatility * 4, 1) * 100) + '%', background: '#f9ab00' }" /></span>
+              <span class="mini-progress"><i :style="{ width: Math.round(Math.min(stability.weightedVolatility * 4, 1) * 100) + '%', background: 'var(--primary)' }" /></span>
             </div>
             <div class="form-help">集合波动看信源名单的进出，份额波动看各信源引用占比的偏移。两者弱相关，故分开呈现，避免用单一指标掩盖真实变化。</div>
           </div>
-          <div class="risk-card" style="margin:0" :style="stability.anomaly ? '' : 'border-left-color:#188038'">
+          <div class="assessment">
             <template v-if="stability.anomaly">
               <strong>检测到异常跳变：{{ stability.anomaly.from }} → {{ stability.anomaly.to }}</strong>
               <p>份额偏移 {{ stability.anomaly.weightedDist }}，为日均 {{ stability.weightedVolatility }} 的
@@ -199,84 +179,65 @@ const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES
       </div>
     </article>
 
-    <div class="main-grid equal-grid mt-16">
-      <article class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">各引擎真实表现</h2>
-            <p class="card-subtitle">分引擎聚合的可见性得分</p>
-          </div>
-          <button class="card-link" type="button" @click="router.push({ name: 'monitoring' })">监测明细<Icon name="chevron" /></button>
+    <details class="card breakdown">
+      <summary>模型与引用明细　<small>{{ engines.length }} 个引擎 · {{ channels.length }} 类引用渠道</small></summary>
+      <div class="tables">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>引擎</th><th>回答数</th><th>可见性 / 100</th></tr></thead>
+            <tbody>
+              <tr v-for="row in engines" :key="row.name">
+                <td>{{ row.name }}</td><td>{{ row.sampleSize }}</td><td>{{ row.score }}</td>
+              </tr>
+              <tr v-if="!engines.length"><td colspan="3">尚无引擎数据</td></tr>
+            </tbody>
+          </table>
         </div>
-        <div class="card-body">
-          <div v-if="engines.length" class="engine-list">
-            <div v-for="(engine, index) in engines" :key="engine.name" class="engine-row">
-              <span class="engine-logo" :class="engineClass[engine.name] || 'deepseek'">
-                {{ engine.name === 'DeepSeek' ? 'DS' : engine.name.slice(0, 1) }}
-              </span>
-              <div>
-                <div class="engine-name"><span>{{ engine.name }}</span><small>{{ index === 0 ? '表现最佳' : '' }}</small></div>
-                <div class="engine-bar"><i :style="{ width: Math.max(3, Math.min(100, Number(engine.score) || 0)) + '%', background: ['#1a73e8', '#188038', '#1a73e8', '#f9ab00', '#8b5cf6'][index % 5] }" /></div>
-              </div>
-              <strong class="engine-score">{{ Number(engine.score) || 0 }}</strong>
-            </div>
-          </div>
-          <p v-else class="table-sub">尚无引擎采样。</p>
-        </div>
-      </article>
-
-      <article class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">引用源渠道构成</h2>
-            <p class="card-subtitle">从真实回答解析的链接按类型聚合</p>
-          </div>
-          <button class="card-link" type="button" @click="router.push({ name: 'attribution' })">归因明细<Icon name="chevron" /></button>
-        </div>
-        <div class="card-body">
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>渠道类型</th><th>占比</th><th>引用次数</th></tr></thead>
-              <tbody>
-                <tr v-for="row in channels" :key="row.type">
-                  <td><strong>{{ row.type }}</strong></td>
-                  <td><span class="mini-progress"><i :style="{ width: row.share + '%' }" /></span>{{ row.share }}%</td>
-                  <td>{{ row.count }}</td>
-                </tr>
-                <tr v-if="!channels.length"><td colspan="3" class="table-sub">尚未解析到引用源</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </article>
-    </div>
-
-    <article class="card mt-16">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">监控问题集表现</h2>
-          <p class="card-subtitle">共 {{ questions.length }} 条问题 · {{ measured.length }} 条已有样本 · {{ pending.length }} 条待采集</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>渠道类型</th><th>引用次数</th><th>占比</th></tr></thead>
+            <tbody>
+              <tr v-for="row in channels" :key="row.type">
+                <td>{{ row.type }}</td><td>{{ row.count }}</td><td>{{ row.share }}%</td>
+              </tr>
+              <tr v-if="!channels.length"><td colspan="3">尚未解析到引用源</td></tr>
+            </tbody>
+          </table>
+          <button v-if="channels.length" class="table-action" @click="router.push({name:'attribution'})">查看归因明细 →</button>
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>监控问题</th><th>平均排名</th><th>提及率</th><th>TOP3 推荐率</th><th>操作</th></tr></thead>
-          <tbody>
-            <tr v-for="question in questions" :key="question.id">
-              <td><span class="table-title">{{ question.text }}</span><small class="table-sub">{{ question.category || '未分类' }}</small></td>
-              <td><span v-if="question.pendingCollection" class="status-pill warning">待采集</span><strong v-else>{{ question.avgRank || '—' }}</strong></td>
-              <td>{{ question.pendingCollection ? '—' : (question.mentionRate || 0) + '%' }}</td>
-              <td>{{ question.pendingCollection ? '—' : (question.top3Rate || 0) + '%' }}</td>
-              <td><button class="table-action" type="button" @click="router.push({ name: 'monitoring' })">查看</button></td>
-            </tr>
-            <tr v-if="!questions.length"><td colspan="5" class="table-sub">还没有配置监控问题</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </article>
-
-    <div class="demo-note mt-16"><Icon name="info" />{{ state.demo
-      ? `离线界面演示：结论基于 ${sample} 条内置样例推导，只用于展示规则逻辑，不代表真实采集结果。`
-      : `本页结论由规则引擎基于 ${sample} 条真实回答推导，每条均标注依据；不展示无来源的「预计涨幅」。` }}</div>
+    </details>
+    <div v-if="state.demo" class="demo-note mt-16"><Icon name="info" />本页使用内置样例演示规则，不代表真实采集结果。</div>
   </template>
 </template>
+
+<style scoped>
+.report,.breakdown{padding:0 clamp(15px,1.8vw,22px);font-variant-numeric:tabular-nums}
+.report header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:16px 0}
+.report header span,.report footer,.report p,.breakdown small{font-size:13px;color:var(--muted);line-height:1.7}
+.report ol{list-style:none;margin:0;padding:0}
+.report li{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:16px;align-items:baseline;padding:18px 0;border-top:1px solid var(--line)}
+.section-label{justify-self:start;background:var(--surface-soft);border-radius:var(--radius-sm);padding:3px 9px;font-size:12px;color:var(--muted);line-height:1.6}
+.report h3{font-size:15px;font-weight:600;line-height:1.5;margin:0}
+.report p{margin:5px 0 0}
+.report .table-action{display:inline-flex;align-items:center;gap:3px;font-size:13px}
+.report .table-action .icon{height:14px;width:14px}
+.report footer{border-top:1px solid var(--line);padding:14px 0}
+.stability{display:grid;grid-template-columns:132px minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:center}
+.stability-score{text-align:center}
+.stability-score strong{font-size:30px;font-weight:600;line-height:1.3}
+.measures{display:grid;gap:14px}
+.assessment{padding:14px 16px;font-size:13px;line-height:1.7;background:var(--surface-soft);border-radius:var(--radius-sm)}
+.assessment p{color:var(--muted);margin:4px 0}
+.breakdown{margin-top:16px}
+.breakdown summary{font-size:14px;font-weight:600;cursor:pointer;padding:16px 0}
+.breakdown small{font-weight:400;font-size:12px}
+.tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start;padding-bottom:16px}
+.tables .table-action{margin-top:10px}
+@media(max-width:920px){
+ .tables,.stability{grid-template-columns:minmax(0,1fr)}
+ .report li{grid-template-columns:1fr auto;gap:8px;padding:15px 0}
+ .report li>div{grid-column:1/-1;grid-row:2}
+ .report .table-action{grid-area:1/2;min-height:30px}
+}
+</style>

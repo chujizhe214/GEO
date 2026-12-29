@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { closeModal } from '@/ui'
 import Icon from './Icon.vue'
 
@@ -10,10 +10,17 @@ const props = defineProps({
 })
 
 const root = ref(null)
+const trigger = document.activeElement
+onBeforeUnmount(() => {
+  nextTick(() => { if (trigger?.isConnected && !document.querySelector('.modal-backdrop')) trigger.focus() })
+})
 
 onMounted(() => {
   nextTick(() => {
-    root.value?.querySelector('.modal input, .modal textarea, .modal button')?.focus()
+    const initial = root.value?.querySelector('[data-search-row]') ||
+      root.value?.querySelector('input:not(:disabled), textarea:not(:disabled)') ||
+      root.value?.querySelector('button:not(:disabled)')
+    initial?.focus()
   })
 })
 </script>

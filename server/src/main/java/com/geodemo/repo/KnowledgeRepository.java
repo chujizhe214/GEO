@@ -13,6 +13,8 @@ public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, Long>
 
     List<KnowledgeEntry> findByBrandIdOrderByIdAsc(Long brandId);
 
+    List<KnowledgeEntry> findByBrandIdAndCodeStartingWith(Long brandId, String prefix);
+
     @Modifying
     @Query(value = """
             INSERT INTO knowledge_entry (brand_id, code, title, excerpt, keywords, source_url)

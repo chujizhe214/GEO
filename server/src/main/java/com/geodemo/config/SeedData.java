@@ -18,6 +18,7 @@ import java.util.List;
 /**
  * 首次启动时写入演示种子数据；已有数据则跳过，避免重复插入。
  */
+@org.springframework.context.annotation.Profile("!real")
 @Component
 @Order(10)
 @ConditionalOnProperty(name = "geodemo.defense-mode", havingValue = "false", matchIfMissing = true)

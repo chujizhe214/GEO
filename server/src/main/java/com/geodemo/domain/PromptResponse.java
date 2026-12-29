@@ -25,6 +25,10 @@ public class PromptResponse {
     public Long brandId;
     /** 引擎标识：doubao / deepseek / qwen / wenxin / yuanbao */
     public String engine;
+    public String batchKey;
+    public String platformKey;
+    public String modeKey;
+    public Integer markedCitations;
     /** 实际调用的模型名，例如 deepseek-chat */
     public String model;
 
@@ -33,6 +37,7 @@ public class PromptResponse {
 
     @Column(columnDefinition = "text")
     public String rawAnswer;
+    @Column(columnDefinition="text") public String structuredAnswer;
 
     /** 回答中是否出现本品牌（含别名） */
     public Boolean brandMentioned = Boolean.FALSE;
@@ -62,8 +67,21 @@ public class PromptResponse {
      */
     public boolean demoSeed = false;
 
+    public static boolean echoed(String prompt,String answer) {
+        if (prompt==null || answer==null || prompt.isBlank()) return false;
+        String pattern="[\\s\\p{P}\\p{Z}]+";
+        return prompt.replaceAll(pattern,"").equalsIgnoreCase(answer.replaceAll(pattern,""));
+    }
+
+    @com.fasterxml.jackson.annotation.JsonGetter("errorMessage")
+    public String effectiveError() {
+        if (errorMessage!=null) return errorMessage;
+        if (echoed(promptText,rawAnswer)) return "仅复述问题，已排除";
+        return null;
+    }
+
     public boolean succeeded() {
-        return errorMessage == null && rawAnswer != null;
+        return effectiveError() == null && rawAnswer != null && !rawAnswer.isBlank();
     }
 
     public boolean mentioned() {

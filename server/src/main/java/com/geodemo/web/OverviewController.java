@@ -63,6 +63,7 @@ public class OverviewController {
             body.put("brand", brand);
             body.put("questionCount", allQuestions.size());
             body.put("metrics", metrics);
+            body.put("exposure", snapshot.get("exposure"));
             body.put("engines", enginesOf(snapshot));
             body.put("competitors", competitorsOf(snapshot));
             body.put("trend", trendOf(snapshot));
@@ -124,7 +125,8 @@ public class OverviewController {
             m.put("name", source.get("name"));
             m.put("visibility", source.get("share"));
             m.put("mention", source.get("mentions"));
-            m.put("top3", 0);
+            m.put("top3", source.get("top3"));
+            m.put("questionRate",source.get("questionRate"));
             m.put("delta", 0);
             m.put("self", source.get("self"));
             m.put("hasData", number(source.get("mentions")) > 0);

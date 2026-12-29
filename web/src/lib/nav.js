@@ -1,22 +1,37 @@
+import { agentName } from './product'
+
+// 一级入口只表达工作目的。组内链接与全局搜索共用原路由和权限。
 export const navSections = [
-  { label: '工作台', items: [['overview', 'dashboard', '品牌总览']] },
-  { label: '监测与洞察', items: [['monitoring', 'radar', '中立监测'], ['insights', 'insight', '洞察分析']] },
-  { label: '内容与增长', items: [['writing', 'edit', '循证写作'], ['distribution', 'megaphone', '精准发稿'], ['attribution', 'route', '效果归因']] },
-  { label: '智能工具', items: [['agent', 'bot', 'GEO Agent'], ['commerce', 'cart', '电商商品卡']] },
-  { label: '其他', items: [['diagnosis', 'scan', '单次诊断'], ['workspaces', 'layers', '多品牌工作台']] }
+  { label:'首页', icon:'home', items:[['home','home','首页']] },
+  { label:agentName, icon:'compass', items:[
+    ['agent','compass',agentName], ['autopilot','route','自主优化'], ['defense','expand','现场答辩'], ['quick','zap','数据快查']
+  ] },
+  { label:'品牌监测', icon:'radar', items:[
+    ['overview','dashboard','品牌总览'], ['monitoring','radar','中立监测'],
+    ['bench','layers','多模型监测'], ['insights','insight','洞察分析']
+  ] },
+  { label:'策略实验室', icon:'flask', items:[
+    ['strategy','flask','策略实验室'], ['rewrite','book','循证改写'], ['optimization','activity','多轮优化'], ['lab','scan','检索实验']
+  ] },
+  { label:'内容管理', icon:'edit', items:[
+    ['tasks','list','优化任务'], ['writing','edit','循证写作'], ['distribution','megaphone','精准发稿']
+  ] },
+  { label:'公网验证', icon:'globe', items:[
+    ['field','globe','公网验证'], ['attribution','route','公网归因']
+  ] },
+  { label:'其他工具', icon:'layers', items:[
+    ['commerce','cart','电商商品卡'], ['diagnosis','compass','单次诊断'], ['workspaces','layers','多品牌工作台']
+  ] }
 ]
 
-export const routeMeta = {
-  overview: ['工作台', '品牌总览'],
-  monitoring: ['监测与洞察', '中立监测'],
-  insights: ['监测与洞察', '洞察分析'],
-  writing: ['内容与增长', '循证写作'],
-  distribution: ['内容与增长', '精准发稿'],
-  attribution: ['内容与增长', '效果归因'],
-  agent: ['智能工具', 'GEO Agent'],
-  commerce: ['智能工具', '电商商品卡'],
-  diagnosis: ['其他', '单次诊断'],
-  workspaces: ['其他', '多品牌工作台']
+export const sectionLabels = { strategy:'独立盲测', agent:'研究工作台', field:'发布复测' }
+
+export const routeMeta = Object.fromEntries(navSections.flatMap(section =>
+  section.items.map(([name, , title]) => [name, [section.label, title]])
+))
+export function availableSections(allowed) {
+  return navSections.map(section => ({ ...section, items: section.items.filter(item => allowed(item[0])) }))
+    .filter(section => section.items.length)
 }
 
 export const engineColors = {

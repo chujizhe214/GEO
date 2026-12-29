@@ -11,6 +11,7 @@ import java.util.List;
 public class ProbeResult {
 
     public String answer;
+    public String structuredAnswer;
     public int latencyMs;
     public int tokensIn;
     public int tokensOut;
@@ -37,6 +38,7 @@ public class ProbeResult {
         public String title;
         public String snippet;
         public String domain;
+        public String origin = "TEXT_URL";
         public String channelType = "其他";
         public int position = 1;
 

@@ -1,4 +1,5 @@
 <script setup>
+import BrandLogo from '@/components/BrandLogo.vue'
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { loadBrandStats, openBrand, state } from '@/store'
@@ -68,7 +69,7 @@ const detail = item => openModal(SimpleInfoModal, { title: item[0], message: ite
   <div v-if="state.brands.length" class="brand-grid">
     <article v-for="brand in state.brands" :key="brand.id" class="card brand-card">
       <div class="brand-card-head">
-        <span class="brand-avatar" :style="{ background: brand.color, color: brand.ink }">{{ brand.avatar }}</span>
+        <BrandLogo :brand="brand"/>
         <div><h3>{{ brand.name }}</h3><p>{{ brand.industry }} · 独立数据空间</p></div>
         <span class="status-pill" :class="statusOf(brand).cls" style="margin-left:auto">{{ statusOf(brand).text }}</span>
       </div>

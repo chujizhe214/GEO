@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import {
   articleEvidence, canEdit, canOperate, knowledgeLibrary, saveArticle, state, submitArticle
 } from '@/store'
+import { apiCall } from '@/api'
+import { openBrand } from '@/store'
 import { openModal, toast } from '@/ui'
 import PageHeading from '@/components/PageHeading.vue'
 import Tabs from '@/components/Tabs.vue'
@@ -15,7 +17,7 @@ import SimpleInfoModal from '@/components/modals/SimpleInfoModal.vue'
 import KnowledgeModal from '@/components/modals/KnowledgeModal.vue'
 
 const router = useRouter()
-const TABS = ['稿件工作台', '内容规划', '品牌资料库']
+const TABS = ['稿件工作台', '品牌资料库']
 const title = ref('')
 const content = ref('')
 const busy = ref(false)
@@ -43,9 +45,31 @@ const trail = computed(() => {
 
 const wordCount = computed(() => String(content.value || '').length)
 
+async function publishLocal() {
+  const current = doc.value
+  if (busy.value || !confirm('确认将已审核的《' + current.title + '》发布到本机智行观察？本机访客无需登录即可阅读，正文将保存为发布快照。')) return
+  busy.value = true
+  const brand = state.brand
+  try {
+    const page = await apiCall('/api/orders/local', { method: 'POST', body: JSON.stringify({
+      brandId: brand.id, articleId: current.id, updatedAt: current.updatedAt
+    }) })
+    if (brand.id !== state.brand.id) return
+    await openBrand(brand)
+    toast('本机发布成功 · 回执 #' + page.orderId)
+    await router.push({ name: 'lab', query: { page: page.id } })
+  } catch (error) { toast(error.message, 'error') }
+  finally { busy.value = false }
+}
+
 function selectDoc(index) {
   state.selectedDoc = index
   state.verified = false
+}
+
+function chooseChannels() {
+  state.distributionTab = '渠道资源'
+  router.push({ name: 'distribution' })
 }
 
 async function save() {
@@ -83,19 +107,6 @@ async function openEvidence() {
   }
 }
 
-// 这套周计划是界面样例：固定排期写死在代码里，不代表真实排期
-const planDays = [
-  { day: '周一', date: '11/16', tasks: [{ text: '成分机制科普', state: '已发布', tone: 'teal' }] },
-  { day: '周二', date: '11/17', tasks: [{ text: '屏障修护周期', state: '待审核' }] },
-  { day: '周三', date: '11/18', tasks: [{ text: '换季泛红指南', state: '写作中' }] },
-  { day: '周四', date: '11/19', tasks: [{ text: '小红书实测脚本', state: '待创作', tone: 'teal' }] },
-  { day: '周五', date: '11/20', tasks: [{ text: '平价精华选购', state: '待写作' }] },
-  { day: '周六', date: '11/21', tasks: [] },
-  { day: '周日', date: '11/22', tasks: [] }
-]
-
-// 六个资料库分类都有真实条目（knowledge_entry 表，按 code 前缀归类）。
-// 计数与条目全部来自后端，界面不再写死 36/18/128 这类数字。
 const LIBRARY_ICONS = {
   BRAND: 'book', PRODUCT: 'file', COMPLIANCE: 'shield', SOURCE: 'link', ENTITY: 'users', ASSET: 'image'
 }
@@ -108,38 +119,23 @@ async function loadLibrary() {
   try {
     library.value = await knowledgeLibrary()
   } catch (error) {
-    /* 拉取失败时保持空数据，卡片显示「未接入」而不是假数字 */
+    /* 拉取失败时保持空数据，目录显示「未接入」 */
     console.error(error)
   } finally {
     libraryLoading.value = false
   }
 }
 
-// 内容规划三张卡的统计：全部按当前工作台的真实稿件与监测问题计算，
-// 没有对应数据源的（内容模板）如实标注未接入。
-const planStats = computed(() => {
-  const docs = state.documents || []
-  const done = docs.filter(item => item.status === '已通过' || item.status === '已发布').length
-  const gaps = (state.questions || []).filter(q => !q.pendingCollection && q.top3Rate < 100).length
-  return {
-    total: docs.length,
-    done,
-    rate: docs.length ? Math.round(done * 100 / docs.length) : 0,
-    gaps
-  }
-})
-
 const assets = computed(() => {
   const categories = library.value?.categories || []
   if (!categories.length) {
-    return [['book', '品牌资料库', '登录后端后可查看真实条目。', libraryLoading.value ? '读取中…' : '未接入', '—', null]]
+    return [['book', '品牌资料库', '登录后端后可查看真实条目。', libraryLoading.value ? '读取中…' : '未接入', null]]
   }
   return categories.map(category => [
     LIBRARY_ICONS[category.key] || 'book',
     category.label,
     category.hint,
     `${category.count} 个条目`,
-    category.count ? '已接入' : '暂无',
     category.key
   ])
 })
@@ -185,9 +181,9 @@ loadLibrary()
 
     <div v-else class="card writer-layout">
       <aside class="document-list">
-        <div class="document-list-title">稿件</div>
+        <div class="document-list-title">稿件目录 <span>{{ state.documents.length }}</span></div>
         <button v-for="(item, index) in state.documents" :key="item.id" type="button" class="document-item"
-                :class="{ active: index === state.selectedDoc }" @click="selectDoc(index)">
+                :class="{ active: index === state.selectedDoc }" :aria-current="index === state.selectedDoc" @click="selectDoc(index)">
           <strong>{{ item.title }}</strong>
           <small>{{ item.status }} · {{ item.time }}</small>
         </button>
@@ -204,7 +200,8 @@ loadLibrary()
           <button v-else-if="canOperate() && doc.status === '待审核'" class="button small primary" type="button"
                   @click="openModal(ReviewModal, { doc })">审核稿件</button>
           <button v-else-if="canOperate() && doc.status === '已通过' && state.channels.length" class="button small primary"
-                  type="button" @click="router.push({ name: 'distribution' })">前往发稿</button>
+                  type="button" @click="chooseChannels">选择外部渠道</button>
+          <button v-if="canOperate() && doc.status === '已通过'" class="button small" :disabled="busy" @click="publishLocal">发布到本机</button>
         </div>
 
         <label class="form-label" for="editor-title">稿件标题</label>
@@ -223,85 +220,72 @@ loadLibrary()
     </div>
   </template>
 
-  <template v-else-if="state.writingTab === '内容规划'">
-    <article class="card">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title">本周内容排期</h3>
-          <p class="card-subtitle">规划思路：选题由监测缺口与问题优先级驱动，先补「未被推荐」的高价值问题</p>
-        </div>
-        <button class="button small primary" type="button" @click="openModal(NewWritingModal)">
-          <Icon name="plus" />添加选题
-        </button>
-      </div>
-      <div class="demo-note" style="margin:0 22px 6px">
-        <Icon name="info" :size="13" /> 下面的周排期是固定样例，用来展示界面形态；真实排期需要由监测缺口自动生成，尚未接入。
-      </div>
-      <div class="card-body">
-        <div class="calendar-list">
-          <div v-for="day in planDays" :key="day.date" class="calendar-day">
-            <strong>{{ day.day }}<br>{{ day.date }}</strong>
-            <div v-for="task in day.tasks" :key="task.text" class="calendar-task" :class="task.tone">
-              {{ task.text }}<br>{{ task.state }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </article>
-
-    <section class="grid grid-3 mt-16">
-      <article class="card metric-card">
-        <div class="metric-top"><span>工作台稿件</span><span class="metric-icon purple"><Icon name="calendar" /></span></div>
-        <div class="metric-value" style="margin-top:12px">{{ planStats.total }}<small>篇</small></div>
-        <p class="card-subtitle">已完成 {{ planStats.done }} 篇 · 完成率 {{ planStats.rate }}%</p>
-      </article>
-      <article class="card metric-card">
-        <div class="metric-top"><span>高优先级选题</span><span class="metric-icon orange"><Icon name="target" /></span></div>
-        <div class="metric-value" style="margin-top:12px">{{ planStats.gaps }}<small>个</small></div>
-        <p class="card-subtitle">来自未进前三推荐位的问题</p>
-      </article>
-      <article class="card metric-card">
-        <div class="metric-top"><span>内容模板</span><span class="metric-icon teal"><Icon name="file" /></span></div>
-        <div class="metric-value" style="margin-top:12px">未接入</div>
-        <p class="card-subtitle">模板库尚未建立，暂不显示数量</p>
-      </article>
-    </section>
-
-    <article class="card mt-16">
-      <div class="card-header">
-        <div>
-          <h3 class="card-title">推荐内容模板</h3>
-          <p class="card-subtitle">结论前置、数字带口径、内嵌问答块的结构化表达</p>
-        </div>
-      </div>
-      <div class="card-body grid grid-3">
-        <button class="check-card" type="button" @click="openModal(NewWritingModal)">
-          <span class="metric-icon purple"><Icon name="file" /></span>
-          <span><strong>问题解答型</strong><small class="table-sub">结论 + 依据 + FAQ</small></span>
-        </button>
-        <button class="check-card" type="button" @click="openModal(NewWritingModal)">
-          <span class="metric-icon teal"><Icon name="book" /></span>
-          <span><strong>成分科普型</strong><small class="table-sub">机制解释 + 使用边界</small></span>
-        </button>
-        <button class="check-card" type="button" @click="openModal(NewWritingModal)">
-          <span class="metric-icon orange"><Icon name="compass" /></span>
-          <span><strong>选购指南型</strong><small class="table-sub">人群细分 + 决策依据</small></span>
-        </button>
-      </div>
-    </article>
-  </template>
-
   <template v-else>
-    <div class="asset-grid">
-      <article v-for="asset in assets" :key="asset[1]" class="card asset-card">
-        <span class="asset-icon"><Icon :name="asset[0]" /></span>
-        <h3>{{ asset[1] }}</h3>
+    <div class="card library">
+      <article v-for="asset in assets" :key="asset[1]">
+        <h3><Icon :name="asset[0]" />{{ asset[1] }}</h3>
         <p>{{ asset[2] }}</p>
-        <div class="asset-meta"><span>{{ asset[3] }}</span><span>{{ asset[4] }}</span></div>
-        <button class="button small soft mt-16" type="button" @click="openAsset(asset[5])">
+        <span>{{ asset[3] }}</span>
+        <button class="table-action" type="button" :aria-label="'管理' + asset[1]" @click="openAsset(asset[4])">
           管理资料<Icon name="chevron" />
         </button>
       </article>
     </div>
   </template>
 </template>
+
+<style scoped>
+.writer-layout .document-list {
+  min-width: 0;
+  background: var(--surface);
+  max-height: max(680px, 78vh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.writer-layout .document-list-title { font-size: 14px; color: var(--ink); }
+.document-list-title span { color: var(--muted); font-size: 12px; font-weight: 500; }
+.writer-layout .document-item {
+  display: block;
+  width:100%;
+  background:transparent;
+  text-align:left;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin: 2px 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.writer-layout .document-item.active {
+  color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: none;
+}
+.writer-layout .document-item:not(.active):hover { background: var(--surface-soft); }
+.writer-layout .document-item strong { font-size: 13px; font-weight: 500; }
+.writer-layout .document-item.active strong { font-weight: 600; }
+.writer-layout .document-item small, .writer-layout .editor-save { font-size: 12px; color: var(--muted); }
+.workspace-editor .editor-toolbar { gap: 8px; margin-bottom: 14px; }
+.workspace-editor #editor-title { font: 600 16px/1.5 var(--font); height: auto; padding-block: 9px; }
+.workspace-editor #editor-content { font-size: 14px; line-height: 1.85; background: var(--surface); }
+.workspace-editor #editor-content:focus { border-color: var(--primary); }
+.library article {
+  display: grid;
+  grid-template-columns: minmax(130px, 17%) 1fr auto auto;
+  align-items: center;
+  gap: 12px clamp(16px, 3vw, 42px);
+  padding: 20px;
+}
+.library article + article { border-top: 1px solid var(--line); }
+.library h3, .library button { display: flex; align-items: center; gap: 8px; }
+.library h3 { margin: 0; font-size: 15px; }
+.library p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.library span { font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) {
+  .library article { grid-template-columns: 1fr auto; padding: 16px; }
+  .library p { grid-column: 1 / -1; grid-row: 2; }
+  .library button { justify-self: start; }
+  .writer-layout:has(.workspace-editor) { grid-template-columns: minmax(0, 1fr); }
+  .writer-layout .document-list { max-height: 230px; border: 0; border-bottom: 1px solid var(--line); }
+}
+</style>

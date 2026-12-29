@@ -1,5 +1,11 @@
 import { shallowRef, reactive } from 'vue'
 
+// Session resets close workspace modals. A failed sign-in must keep its own dialog open.
+export const loginRequest = shallowRef(null)
+export function requestLogin(resume = null) {
+  loginRequest.value = { resume }
+}
+
 /** 弹窗：组件 + props，由 ModalHost 统一渲染，避免各页面各写一套遮罩 */
 export const modal = shallowRef(null)
 

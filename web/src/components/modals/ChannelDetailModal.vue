@@ -11,7 +11,7 @@ defineProps({ channel: { type: Object, required: true } })
     <div class="grid grid-3">
       <div class="metric-card" style="background:var(--surface-soft)">
         <small class="muted">AI 引用</small>
-        <div class="metric-value" style="margin-top:8px">{{ channel.citations }}<small>次</small></div>
+        <div class="metric-value" style="margin-top:8px">{{ channel.type === '自有渠道' ? '—' : channel.citations }}<small>次</small></div>
       </div>
       <div class="metric-card" style="background:var(--surface-soft)">
         <small class="muted">出稿率</small>

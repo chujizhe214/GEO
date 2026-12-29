@@ -1,0 +1,257 @@
+.trial-sheet {
+  --panel-space: clamp(16px, 1.65vw, 24px);
+  --arm-space: clamp(14px, 1.3vw, 20px);
+  color: var(--ink);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.trial-sheet > article {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--panel-space);
+  min-width: 0;
+  container-type: inline-size;
+}
+.trial-sheet small, .trial-sheet .muted-text {color: var(--muted)}
+.trial-sheet .muted-text {margin: 8px 0 0}
+.trial-sheet .trial-meta .tags {gap: 8px 12px}
+.trial-sheet .trial-meta .tags:last-child {gap: 8px}
+.trial-sheet :deep(.recent) {
+  max-width: 100%;
+  width: auto;
+  min-height: 32px;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.trial-sheet .trial-meta small, .trial-sheet .editor-note small,
+.trial-sheet .arm-materials {font-size: 12px;line-height: 1.55}
+.trial-sheet .report-mode {font-size: 13px;font-weight: 550}
+.trial-sheet .trial-question {
+  font-size: clamp(16px, 1.25vw, 20px);
+  font-weight: 600;
+  line-height: 1.65;
+  margin: 14px 0 12px;
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+.trial-sheet .editor-note {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+.trial-sheet .editor-note b {display:inline-flex;gap:.45rem;align-items:center;white-space:nowrap}
+.trial-sheet .editor-note.rejected b{color:var(--orange)}
+.trial-sheet .editor-note.passed b{color:var(--teal)}
+.trial-sheet .editor-note .audit-key{flex-basis:100%;min-width:0;border-top:1px solid var(--line);padding-top:.54rem;color:var(--muted);font-size:.9rem;line-height:1.65}
+.trial-sheet .editor-note .audit-key strong{color:var(--ink);margin-right:.75rem;white-space:nowrap;font-weight:550}
+.trial-sheet.presenting .audit-key{font-size:1rem}
+.trial-sheet .editor-note small {margin-left: auto}
+.trial-sheet .negative, .trial-sheet .warn {color: var(--ink);font-weight: 650}
+.trial-sheet .warn {text-decoration: underline dotted;text-underline-offset: 3px}
+.trial-sheet .progress3 {background: var(--line)}
+.trial-sheet .progress3 i {background: var(--primary)}
+
+/* Shared baseline and candidate frame keeps metric labels aligned. */
+.trial-sheet .vs.comparison, .trial-sheet .title-study .vs {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: stretch;
+  gap: 0;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.trial-sheet .vs .tinted.arm, .trial-sheet .vs .tinted.title-arm {
+  min-width: 0;
+  padding: var(--arm-space);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.trial-sheet .vs .tinted.candidate {border-left: 1px solid var(--line)}
+.trial-sheet .arm-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 620;
+}
+.trial-sheet .arm-header .arm-letter {
+  display: inline-grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: 600 13px/1 var(--font);
+}
+.trial-sheet .candidate .arm-letter {background: var(--primary);color: var(--surface)}
+.trial-sheet .arm-header small {font-weight: 400}
+.trial-sheet .arm-header .chosen {padding: 0;background: none;color: var(--muted);font-size: 12px}
+.trial-sheet .comparison .arm .measures {
+  display: grid;
+  grid-template-columns: 1fr 1fr .85fr;
+  margin: 14px 0 10px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.trial-sheet .measures > div:only-child {grid-column: 1 / -1}
+.trial-sheet .comparison .arm .measures.with-brand {grid-template-columns: .95fr 1.15fr 1.1fr .87fr}
+.trial-sheet .measures > div + div {padding-left: 12%;border-left: 1px solid var(--line)}
+.trial-sheet .measures b {
+  display: block;
+  margin-top: 3px;
+  font-size: clamp(18px, 1.45vw, 24px);
+  line-height: 1.35;
+  font-weight: 580;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.trial-sheet .measures .delta b {font-weight: 720}
+.trial-sheet .arm-materials {display: flex;justify-content: space-between;gap: 2px 12px;flex-wrap: wrap}
+.trial-sheet .arm .output {
+  margin-top: 12px;
+  padding: 0 8px 0 0;
+  max-height: 360px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #c8cad0 transparent;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 1.85;
+  font-size: 14px;
+}
+.trial-sheet .output strong, .trial-sheet a {color: var(--ink)}
+.trial-sheet .output .doc-ref {
+  color: var(--muted);
+  padding: 0 2px;
+  background: none;
+  font-size: .88em;
+  text-underline-offset: 3px;
+}
+.trial-sheet .output .targetref, .trial-sheet .output .doc-ref:hover {color: var(--ink);font-weight: 650}
+.trial-sheet .arm .citation-status {margin: 10px 0;font-size: 13px}
+.trial-sheet .raw-answer {font: 13px/1.8 var(--font);padding-bottom: 12px}
+.trial-sheet details {border-color: var(--line)}
+.trial-sheet details summary {padding: 9px 0;font-size: 13px}
+.trial-sheet details summary::marker {color: var(--muted)}
+.trial-sheet details summary:hover {color: var(--muted)}
+.trial-sheet .arm-body details:last-child:not([open]) summary {padding-bottom: 0}
+.trial-sheet .source {scroll-margin-top: 90px}
+.trial-sheet .source:focus {outline: 2px solid var(--ink);outline-offset: 4px;border-radius: 4px}
+.trial-sheet .audit {margin: 16px 0 0}
+.trial-sheet details.reasoning {margin-top: 16px}
+.trial-sheet .reasoning > summary {padding: 14px 0 0;font-size: 15px;font-weight: 600}
+.trial-sheet .reasoning ol {padding-left: 22px;margin: 10px 0;line-height: 1.8}
+.trial-sheet .reasoning li {padding: 2px 0 2px 6px}
+.trial-sheet .reasoning li::marker {color: var(--muted)}
+.trial-sheet .title-study .input {padding-block: 4px}
+.trial-sheet .title-study label, .trial-sheet .title-status {font-size: 13px;color: var(--muted)}
+.trial-sheet .title-arm p:last-child {margin-bottom: 0}
+.trial-sheet .title-study > details:not([open]) summary {padding-bottom: 0}
+
+.trial-sheet.presenting {
+  --panel-space: clamp(20px, 2vw, 32px);
+  --arm-space: clamp(18px, 1.6vw, 26px);
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 max(28px,calc((100vw - 1620px)/2)) 48px;
+  background: var(--bg);
+}
+.trial-sheet.presenting .presentbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: 16px 0;
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  border: 0;
+  box-shadow: none;
+}
+.trial-sheet.presenting .report-brand {display: flex;align-items: center;gap: 18px}
+.trial-sheet.presenting .report-brand strong {display: flex;font-size: 19px}
+.trial-sheet.presenting .report-brand .imprint {font-size: inherit}
+.trial-sheet.presenting .report-brand > span {border-left: 1px solid var(--line);padding-left: 18px;font-size: 16px}
+.trial-sheet.presenting .report-brand small {color: var(--muted)}
+.trial-sheet.presenting .presentbar kbd {font: 12px var(--font);color: var(--muted)}
+.trial-sheet.presenting .trial-question {font-size: clamp(21px,1.8vw,29px);line-height: 1.55;margin-block: 12px 16px}
+.trial-sheet.presenting .arm-header h3 {font-size: 19px}
+.trial-sheet.presenting .arm-letter {width: 28px;height: 28px;font-size: 15px}
+.trial-sheet.presenting .measures b {font-size: clamp(24px,2.12vw,34px)}
+.trial-sheet.presenting .measures.with-brand b {font-size: clamp(21px,1.75vw,28px)}
+.trial-sheet.presenting .arm .output {max-height: 52vh;font-size: clamp(17px,1.2vw,20px)}
+.trial-sheet.presenting .arm-header .chosen, .trial-sheet.presenting .report-mode, .trial-sheet.presenting small {font-size: 14px}
+.trial-sheet.presenting .editor-note, .trial-sheet.presenting .reasoning li, .trial-sheet.presenting .audit {font-size: 16px}
+.trial-sheet.presenting .title-study {margin-top: 16px}
+
+@media (max-height:800px) and (min-width:821px) {
+  .trial-sheet {--panel-space: 15px;--arm-space: 14px}
+  .trial-sheet .trial-question {margin-block: 9px}
+  .trial-sheet .comparison .arm .measures {margin-block: 10px;padding-bottom: 10px}
+  .trial-sheet.presenting .presentbar {padding-block: 10px}
+  .trial-sheet.presenting .experiment-report {padding-block: 16px}
+}
+@media (max-width:1000px) {
+  .trial-sheet .measures > div + div {padding-left: 7%}
+  .trial-sheet .editor-note small {margin-left: 0}
+  .trial-sheet.presenting {padding-inline: 18px}
+}
+@media (max-width:760px) {
+  .trial-sheet, .trial-sheet.presenting {--panel-space: 14px;--arm-space: 12px}
+  .trial-sheet.presenting {padding-inline: 12px}
+  .trial-sheet.presenting .trial-question {font-size: 18px}
+  .trial-sheet.presenting .report-brand {gap: 8px}
+  .trial-sheet.presenting .report-brand strong {font-size: 15px}
+  .trial-sheet.presenting .report-brand > span {font-size: 13px;padding-left: 8px}
+  .trial-sheet.presenting .presentbar .button {font-size: 12px;padding: 6px;gap: 4px}
+  .trial-sheet.presenting .presentbar kbd, .trial-sheet.presenting .report-brand small {display: none}
+}
+@container (min-width:681px) and (max-width:1000px) {
+  .trial-sheet .comparison .arm .measures.with-brand {grid-template-columns: repeat(2,minmax(0,1fr));row-gap: 10px}
+  .trial-sheet .measures.with-brand > div:nth-child(3) {padding-left: 0;border: 0}
+}
+@container (max-width:680px) {
+  .trial-sheet .trial-meta .tags {gap: 6px 10px}
+  .trial-sheet .trial-meta .tags:last-child {margin-left: auto}
+  .trial-sheet .editor-note {font-size: 13px;padding: 8px 10px}
+  .trial-sheet .editor-note small, .trial-sheet .trial-meta small, .trial-sheet .arm-materials {font-size: 11px}
+  .trial-sheet .editor-note small {flex-basis: 100%}
+  /* Compare both sets of metrics before the full-width answers on narrow panels. */
+  .trial-sheet .vs .tinted.arm {display: contents}
+  .trial-sheet .arm-header {grid-row: 1;padding: 10px 10px 0;gap: 2px}
+  .trial-sheet .candidate .arm-header, .trial-sheet .candidate .measures {border-left: 1px solid var(--line)}
+  .trial-sheet .arm .arm-header h3 {font-size: 14px;gap: 5px}
+  .trial-sheet .arm .arm-header .arm-letter {width: 20px;height: 20px;font-size: 12px}
+  .trial-sheet .arm .arm-header small, .trial-sheet .arm .arm-header .chosen {font-size: 11px}
+  .trial-sheet .comparison .arm .measures, .trial-sheet .comparison .arm .measures.with-brand {grid-row: 2;grid-template-columns: minmax(0,1fr);gap: 6px;margin: 0;padding: 8px 10px 10px}
+  .trial-sheet .arm .measures > div {display: flex;justify-content: space-between;align-items: center;padding: 0;border: 0;flex-wrap: wrap}
+  .trial-sheet .arm .measures b {font-size: 14px;margin: 0}
+  .trial-sheet .arm .measures small {font-size: 11px}
+  .trial-sheet .arm-body {grid-column: 1/-1;padding: 12px;min-width: 0}
+  .trial-sheet .candidate .arm-body {border-top: 1px solid var(--line)}
+  .trial-sheet .arm-body::before {content: attr(data-label);display: block;font-weight: 600;margin-bottom: 6px}
+  .trial-sheet .arm .output {max-height: 40vh}
+  .trial-sheet .title-study .vs {grid-template-columns: 1fr}
+  .trial-sheet .vs .tinted.title-arm.candidate {border-left: 0;border-top: 1px solid var(--line)}
+}

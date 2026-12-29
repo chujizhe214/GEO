@@ -36,6 +36,7 @@ import java.util.Map;
  * 另一个硬约束：**只为真正配置了密钥的引擎生成样本**。没绑定的引擎一律不出现，
  * 否则就会出现「没接入豆包，却有一条豆包的回答」这种说不通的数据。
  */
+@org.springframework.context.annotation.Profile("!real")
 @Component
 @Order(20)
 @ConditionalOnExpression("${geodemo.demo-samples:false} && !${geodemo.defense-mode:false}")

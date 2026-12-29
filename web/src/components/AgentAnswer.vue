@@ -1,11 +1,12 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { canEdit } from '@/store'
 import { displayTime } from '@/lib/format'
 import AgentReply from './AgentReply.vue'
 
-const props = defineProps({ answer: { type: Object, required: true } })
-const emit = defineEmits(['use-draft', 'progress'])
+const props = defineProps({ answer: { type: Object, required: true }, animate:Boolean })
+const emit = defineEmits(['use-draft', 'progress', 'done'])
+const ready = ref(!props.animate)
 
 const canUseDraft = computed(() => canEdit()
   && props.answer.outcome === '已回答'
@@ -15,9 +16,9 @@ const canUseDraft = computed(() => canEdit()
 
 <template>
   <div class="agent-result">
-    <span class="status-pill" :class="answer.outcome === '已回答' ? 'success' : 'warning'">{{ answer.outcome }}</span>
-    <AgentReply :text="answer.reply" @progress="emit('progress')" />
-    <div class="agent-answer-details">
+    <span v-if="answer.outcome !== '已回答'" class="status-pill warning">{{ answer.outcome }}</span>
+    <AgentReply :text="answer.reply" :animate="animate" @progress="emit('progress')" @done="ready=true; emit('done')" />
+    <div v-if="ready" class="agent-answer-details">
       <details v-if="answer.evidence && answer.evidence.length">
         <summary>查看 {{ answer.evidence.length }} 项回答依据</summary>
         <ul>

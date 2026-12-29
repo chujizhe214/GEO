@@ -120,6 +120,7 @@ public class ArticleController {
         var user = access.requireBrand(request.brandId());
         var article = load(id, request.brandId(), request.updatedAt());
         requireStatus(PENDING.equals(article.status), "只有待审核稿件可以审核");
+        requireStatus(!user.username.equals(article.createdBy),"不能审核本人创建的稿件");
         String note = request.note() == null ? "" : request.note().strip();
         if (request.approved() == null || note.length() > 500 || (!request.approved() && note.isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择审核结果。退回时须填写 1–500 字的说明");

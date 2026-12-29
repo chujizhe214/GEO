@@ -16,6 +16,9 @@ public class Brand {
 
     public String name;
     public String industry;
+    public String website;
+    // 非空表示仅属于指定工作台的竞品，不能作为账号授权的工作台。
+    public Long competitorOf;
     public String avatar;
     public String color;
     public String ink;

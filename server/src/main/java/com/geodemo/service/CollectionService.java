@@ -1,6 +1,5 @@
 package com.geodemo.service;
 
-import com.geodemo.config.EngineKeyStore;
 import com.geodemo.config.EngineProperties;
 import com.geodemo.domain.Brand;
 import com.geodemo.domain.Citation;
@@ -36,24 +35,19 @@ public class CollectionService {
     private final QuestionRepository questions;
     private final PromptResponseRepository responses;
     private final CitationRepository citations;
-    private final EngineProperties engineProperties;
-    private final EngineKeyStore keyStore;
-    private final OpenAiCompatClient client;
+    private final MonitoringPlatforms platforms;
     private final CreditService credits;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
 
     public CollectionService(BrandRepository brands, QuestionRepository questions,
                              PromptResponseRepository responses, CitationRepository citations,
-                             EngineProperties engineProperties, EngineKeyStore keyStore,
-                             OpenAiCompatClient client, CreditService credits) {
+                             MonitoringPlatforms platforms, CreditService credits) {
         this.brands = brands;
         this.questions = questions;
         this.responses = responses;
         this.citations = citations;
-        this.engineProperties = engineProperties;
-        this.keyStore = keyStore;
-        this.client = client;
+        this.platforms=platforms;
         this.credits = credits;
     }
 
@@ -72,7 +66,8 @@ public class CollectionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "该品牌下没有可采集的问题，请先添加监测问题");
         }
 
-        List<EngineProperties.Engine> engines = resolveEngines(engineIds);
+        var engines = platforms.select(engineIds);
+        String batch = java.util.UUID.randomUUID().toString();
         if (engines.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "没有可用的引擎：请先在 application.yml 的 geodemo.ai.engines 下为至少一个引擎填写 api-key");
@@ -81,17 +76,18 @@ public class CollectionService {
 
         // 按「问题 × 引擎」预扣积分：先付费再调用，避免调用完才发现余额不够。
         // 失败的调用单元在结果统计后退回，所以只为自己真正拿到的数据付费。
-        int plannedCalls = targets.size() * engines.size();
+        int cloudCount=(int)engines.stream().filter(t->!t.choice().local()).count();
+        int plannedCalls = targets.size() * cloudCount;
         int charged = plannedCalls * CreditService.UNIT_COST;
-        credits.charge(accountId, charged, "真实采集",
+        if (charged>0) credits.charge(accountId, charged, "真实采集",
                 String.format("%s：%d 条问题 × %d 个引擎 = %d 次调用",
-                        brand.name, targets.size(), engines.size(), plannedCalls));
+                        brand.name, targets.size(), cloudCount, plannedCalls));
 
         List<CompletableFuture<Map<String, Object>>> futures = new ArrayList<>();
-        for (MonitorQuestion question : targets) {
-            for (EngineProperties.Engine engine : engines) {
+        for (var engine : engines) {
+            for (MonitorQuestion question : targets) {
                 futures.add(CompletableFuture.supplyAsync(
-                        () -> probeOne(brand, question, engine, aliases), pool));
+                        () -> probeOne(brand, question, engine, aliases, batch), pool));
             }
         }
 
@@ -108,14 +104,18 @@ public class CollectionService {
             }
         }
 
-        int refunded = failed * CreditService.UNIT_COST;
+        int paidFailures=(int)details.stream().filter(d->Boolean.FALSE.equals(d.get("ok"))
+                && Boolean.FALSE.equals(d.get("local"))).count();
+        int refunded = paidFailures * CreditService.UNIT_COST;
         if (refunded > 0) {
             credits.refund(accountId, refunded, "采集失败退回",
-                    String.format("%s：%d 次调用失败", brand.name, failed));
+                    String.format("%s：%d 次调用失败", brand.name, paidFailures));
         }
 
         Map<String, Object> report = new LinkedHashMap<>();
         report.put("brandId", brandId);
+        report.put("batchKey",batch);
+        report.put("cloudCalls",plannedCalls);
         report.put("charged", charged - refunded);
         report.put("refunded", refunded);
         report.put("unitCost", CreditService.UNIT_COST);
@@ -128,15 +128,17 @@ public class CollectionService {
     }
 
     private Map<String, Object> probeOne(Brand brand, MonitorQuestion question,
-                                         EngineProperties.Engine engine, List<String> aliases) {
+                                         MonitoringPlatforms.Target target, List<String> aliases, String batch) {
+        var engine=target.engine();
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("questionId", question.id);
         detail.put("question", question.text);
         detail.put("engine", engine.getName());
+        detail.put("local",target.choice().local());
 
         ProbeResult result;
         try {
-            result = client.chat(engine, question.text);
+            result = platforms.chat(target, question.text);
         } catch (Exception e) {
             result = ProbeResult.failed(e.getClass().getSimpleName() + ": " + e.getMessage(), 0);
         }
@@ -145,6 +147,10 @@ public class CollectionService {
         record.questionId = question.id;
         record.brandId = brand.id;
         record.engine = engine.getName();
+        record.platformKey=target.choice().platform();
+        record.modeKey=target.choice().id();
+        record.structuredAnswer=result.structuredAnswer;
+        record.batchKey=batch;
         record.model = engine.getModel();
         record.promptText = truncate(question.text, 480);
         record.latencyMs = result.latencyMs;
@@ -152,9 +158,9 @@ public class CollectionService {
         record.tokensOut = result.tokensOut;
         record.collectedAt = Instant.now();
 
-        if (!result.ok()) {
-            record.errorMessage = truncate(result.error, 480);
-            record.rawAnswer = null;
+        if (!result.ok() || PromptResponse.echoed(question.text,result.answer)) {
+            record.errorMessage = result.ok() ? "仅复述问题，已排除" : truncate(result.error, 480);
+            record.rawAnswer = result.answer;
             PromptResponse saved = responses.save(record);
             detail.put("ok", false);
             detail.put("error", record.errorMessage);
@@ -173,6 +179,8 @@ public class CollectionService {
         PromptResponse saved = responses.save(record);
 
         int citationCount = persistCitations(brand, engine, saved, result);
+        saved.markedCitations=citationCount;
+        responses.save(saved);
 
         detail.put("ok", true);
         detail.put("responseId", saved.id);
@@ -201,7 +209,8 @@ public class CollectionService {
             citation.responseId = response.id;
             citation.brandId = brand.id;
             citation.engine = engine.getName();
-            citation.url = truncate(draft.url, 900);
+            citation.origin = draft.origin;
+            citation.url = truncate(draft.url, 1800);
             citation.domain = draft.domain;
             citation.channelType = draft.channelType;
             citation.title = truncate(draft.title, 480);
@@ -210,13 +219,14 @@ public class CollectionService {
             citation.collectedAt = response.collectedAt;
             citations.save(citation);
         }
-        return unique.size();
+        return (int) unique.values().stream().filter(d->"CITED".equals(d.origin)).count();
     }
 
     private void merge(Map<String, ProbeResult.Draft> unique, ProbeResult.Draft draft) {
         if (draft == null || draft.url == null || draft.url.isBlank()) {
             return;
         }
+        if (!draft.url.matches("(?i)https?://[^\\s]+") || draft.url.length() > 1800) return;
         if (unique.containsKey(draft.url)) {
             // 引擎给的回溯信息更完整，优先保留它的标题和摘要
             ProbeResult.Draft exist = unique.get(draft.url);
@@ -256,31 +266,6 @@ public class CollectionService {
                 .toList();
     }
 
-    private List<EngineProperties.Engine> resolveEngines(List<String> engineIds) {
-        List<EngineProperties.Engine> usable = new ArrayList<>();
-        Map<String, EngineProperties.Engine> all = engineProperties.getEngines();
-        if (all == null || all.isEmpty()) {
-            return usable;
-        }
-        if (engineIds != null && !engineIds.isEmpty()) {
-            for (String id : engineIds) {
-                // 密钥可能来自环境变量（配置里已有），也可能来自本机密钥存储
-                EngineProperties.Engine engine = keyStore.apply(id, all.get(id));
-                if (engine != null && engine.usable()) {
-                    usable.add(engine);
-                }
-            }
-            return usable;
-        }
-        for (Map.Entry<String, EngineProperties.Engine> entry : all.entrySet()) {
-            EngineProperties.Engine engine = keyStore.apply(entry.getKey(), entry.getValue());
-            if (engine != null && engine.usable()) {
-                usable.add(engine);
-            }
-        }
-        return usable;
-    }
-
     /** 品牌名 + 配置的别名 + 去掉行业后缀的简称 */
     static List<String> aliasesOf(Brand brand) {
         LinkedHashSet<String> set = new LinkedHashSet<>();
@@ -293,6 +278,10 @@ public class CollectionService {
         }
         if (brand.name != null && !brand.name.isBlank()) {
             set.add(brand.name.trim());
+            if ("小米汽车".equals(brand.name.trim())) {
+                set.add("小米澎程");set.add("小米 澎程");
+                set.add("小米N70");set.add("小米 N70");set.add("小米N90");set.add("小米 N90");
+            }
             for (String suffix : new String[]{"生物科技", "科技有限公司", "股份有限公司", "有限公司", "集团", "股份", "科技"}) {
                 String name = brand.name.trim();
                 if (name.length() > suffix.length() + 1 && name.endsWith(suffix)) {

@@ -34,17 +34,25 @@ public class OrderController {
     private static final String REGISTERED = "已登记发布";
     private static final String CANCELLED = "已作废";
 
+    private final com.geodemo.service.AttributionService attribution;
     private final OrderRepository orders;
     private final ChannelRepository channels;
     private final ArticleRepository articles;
     private final WorkspaceAccess access;
 
     public OrderController(OrderRepository orders, ChannelRepository channels, ArticleRepository articles,
-                           WorkspaceAccess access) {
+                           WorkspaceAccess access, com.geodemo.service.AttributionService attribution) {
+        this.attribution = attribution;
         this.orders = orders;
         this.channels = channels;
         this.articles = articles;
         this.access = access;
+    }
+
+    @GetMapping("/attribution")
+    public List<com.geodemo.service.AttributionService.Report> attribution(@RequestParam Long brandId) {
+        access.requireBrand(brandId);
+        return attribution.reports(brandId);
     }
 
     @GetMapping

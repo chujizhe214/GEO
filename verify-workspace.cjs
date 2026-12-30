@@ -8,7 +8,7 @@ const context=await browser.newContext({viewport:{width:1440,height:925},locale:
 const page=await context.newPage();const $=s=>page.locator(s), sleep=ms=>page.waitForTimeout(ms),shot=async(n,fullPage=false)=>{await sleep(300);await page.screenshot({path:path.join(out,n+'.png'),fullPage})}; const errors=[];page.on('pageerror',e=>errors.push(e.message));
 page.on('console',m=>{if(m.type()==='error' && /TypeError|ReferenceError|Unhandled error/.test(m.text()))errors.push(m.text().slice(0,350))})
 const login=async()=>{const key=process.env.GEO_OPERATOR_PASSWORD||fs.readFileSync(path.join(__dirname,'server/src/main/resources/application.yml'),'utf8').match(/GEO_OPERATOR_PASSWORD:([^}]+)/)?.[1];await $('#login-username input').fill('operator');await $('#login-password input').fill(key).catch(()=>{throw Error('failed to fill')}); await $('.login-card md-filled-button').click();await $('.brand-picker').waitFor()};await page.goto(url+'/#/home')
-const pages=['home','agent','autopilot','quick','overview','monitoring','bench','insights','strategy','rewrite','optimization','lab','tasks','writing','distribution','field','attribution']
+const pages=['home','agent','autopilot','quick','overview','monitoring','bench','insights','strategy','rewrite','optimization','lab','tasks','writing','distribution','site','field','attribution']
 const mutations=[], broken=[]
 async function checkLens(container) {
   const lens = $(container+' .optical-lens canvas')
@@ -78,7 +78,7 @@ assert.ok(!clicked.equals(await lensFrame()),'A click should not pause the float
 await page.mouse.move(0,1)
 await page.emulateMedia({reducedMotion:'reduce'})
 await $('.optical-lens img').evaluate(img=>img.decode())
-assert.ok(await lens.isHidden())
+await lens.waitFor({state:'hidden',timeout:4500})
 assert.equal(await $('.optical-lens button').count(),0)
 await page.emulateMedia({reducedMotion:'no-preference'})
 await lens.waitFor({state:'visible'})
@@ -248,7 +248,7 @@ for(const [width,height,dark] of [[1366,850,false],[1024,768,true],[390,850,true
 console.log(JSON.stringify({layouts,pairs,undersized,errors,mutations,broken}))
 
 assert.deepEqual({layouts,pairs,undersized,errors,mutations,broken},{layouts:[],pairs:{},undersized:{},errors:[],mutations:[],broken:[]})
-console.log('PASS · 17 routes and optimization modes · four sizes · read only')
+console.log('PASS ·',pages.length,'routes and optimization modes · four sizes · read only')
 // Exercise the shared confirmation dialog in a separate tab. Only read requests
 // may reach the local service. Intercept the billable action inside Playwright.
 const probe=await context.newPage()

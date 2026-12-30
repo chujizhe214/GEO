@@ -13,7 +13,7 @@ async function choose(brand) {
   if (brand.id === state.brand?.id) { closeModal(); return }
   try {
     // Experiment IDs, selected documents and task links all belong to one brand.
-    if (route.name === 'autopilot') {
+    if (['autopilot','site'].includes(route.name)) {
       await router.replace({name:route.name, query:{brand:brand.name, mode:route.query.mode}})
     } else {
       if (Object.keys(route.query).length) await router.replace({name:route.name})

@@ -14,6 +14,7 @@ const StrategyView = () => import('./views/StrategyView.vue')
 const AutopilotView = () => import('./views/AutopilotView.vue')
 const StudioView = () => import('./views/StudioView.vue')
 const BenchView = () => import('./views/BenchView.vue')
+const SiteView = () => import('./views/SiteView.vue')
 const FieldView = () => import('./views/FieldView.vue')
 const RewriteView = () => import('./views/RewriteView.vue')
 const OptimizationView = () => import('./views/OptimizationView.vue')
@@ -42,6 +43,7 @@ const router = createRouter({
     { path: '/autopilot', name: 'autopilot', component: AutopilotView },
     { path: '/strategy', name: 'strategy', component: StrategyView },
     { path: '/bench', name: 'bench', component: BenchView },
+    { path: '/site', name:'site', component:SiteView },
     { path: '/field', name: 'field', component: FieldView },
     { path: '/rewrite', name: 'rewrite', component: RewriteView },
     { path: '/optimization', name: 'optimization', component: OptimizationView },
@@ -62,7 +64,7 @@ router.beforeEach(async (to, from) => {
     return from.name === 'home' ? false : { name:'home', replace:true }
   }
   if (state.ready && !routeAllowed(to.name)) return { name: 'home' }
-  if (to.name === 'autopilot' && to.query.brand && to.query.brand !== state.brand?.name) {
+  if (['autopilot','site'].includes(to.name) && to.query.brand && to.query.brand !== state.brand?.name) {
     const brand = state.brands.find(b => b.name === to.query.brand)
     // Only resolve a link against this account's workspaces. Never substitute another brand on failure.
     if (!brand) {

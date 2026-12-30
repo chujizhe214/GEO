@@ -17,7 +17,7 @@ export const navSections = [
     ['tasks','list','优化任务'], ['writing','edit','循证写作'], ['distribution','megaphone','精准发稿']
   ] },
   { label:'公网验证', icon:'globe', items:[
-    ['field','globe','公网验证'], ['attribution','route','公网归因']
+    ['site','globe','产品站运营'], ['field','globe','公网验证'], ['attribution','route','公网归因']
   ] },
   { label:'其他工具', icon:'layers', items:[
     ['commerce','cart','电商商品卡'], ['diagnosis','compass','单次诊断'], ['workspaces','layers','多品牌工作台']

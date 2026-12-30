@@ -3,25 +3,25 @@ import { hasWorkspace, openBrand, routeAllowed, state } from './store'
 import { requestLogin } from './ui'
 
 import HomeView from './views/HomeView.vue'
-import OverviewView from './views/OverviewView.vue'
-import MonitoringView from './views/MonitoringView.vue'
-import InsightsView from './views/InsightsView.vue'
-import TasksView from './views/TasksView.vue'
-import WritingView from './views/WritingView.vue'
-import DistributionView from './views/DistributionView.vue'
-import AttributionView from './views/AttributionView.vue'
-import StrategyView from './views/StrategyView.vue'
-import AutopilotView from './views/AutopilotView.vue'
+const OverviewView = () => import('./views/OverviewView.vue')
+const MonitoringView = () => import('./views/MonitoringView.vue')
+const InsightsView = () => import('./views/InsightsView.vue')
+const TasksView = () => import('./views/TasksView.vue')
+const WritingView = () => import('./views/WritingView.vue')
+const DistributionView = () => import('./views/DistributionView.vue')
+const AttributionView = () => import('./views/AttributionView.vue')
+const StrategyView = () => import('./views/StrategyView.vue')
+const AutopilotView = () => import('./views/AutopilotView.vue')
 const StudioView = () => import('./views/StudioView.vue')
-import BenchView from './views/BenchView.vue'
-import FieldView from './views/FieldView.vue'
-import RewriteView from './views/RewriteView.vue'
-import OptimizationView from './views/OptimizationView.vue'
-import LabView from './views/LabView.vue'
+const BenchView = () => import('./views/BenchView.vue')
+const FieldView = () => import('./views/FieldView.vue')
+const RewriteView = () => import('./views/RewriteView.vue')
+const OptimizationView = () => import('./views/OptimizationView.vue')
+const LabView = () => import('./views/LabView.vue')
 const AgentView = () => import('./views/AgentView.vue')
-import CommerceView from './views/CommerceView.vue'
-import DiagnosisView from './views/DiagnosisView.vue'
-import WorkspacesView from './views/WorkspacesView.vue'
+const CommerceView = () => import('./views/CommerceView.vue')
+const DiagnosisView = () => import('./views/DiagnosisView.vue')
+const WorkspacesView = () => import('./views/WorkspacesView.vue')
 
 const router = createRouter({
   history: createWebHashHistory(),

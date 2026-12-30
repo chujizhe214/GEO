@@ -25,7 +25,7 @@ const markAllRead = () => {
         <strong>DeepSeek 排名异常提醒</strong>
         <p>“敏感肌精华怎么选”平均排名下降 2 位，Agent 已完成初步诊断。</p>
         <small>10 分钟前</small>
-        <button class="table-action" style="display:block" type="button" @click="go('insights')">查看诊断 →</button>
+        <UiAction class="table-action" style="display:block" type="button" @click="go('insights')">查看诊断 →</UiAction>
       </div>
     </div>
     <div class="notification-item">
@@ -34,7 +34,7 @@ const markAllRead = () => {
         <strong>稿件获得 12 次新增引用</strong>
         <p>《神经酰胺与屏障脂质》被 DeepSeek 和豆包新增引用。</p>
         <small>1 小时前</small>
-        <button class="table-action" style="display:block" type="button" @click="go('attribution')">查看归因 →</button>
+        <UiAction class="table-action" style="display:block" type="button" @click="go('attribution')">查看归因 →</UiAction>
       </div>
     </div>
     <div class="notification-item">
@@ -43,11 +43,11 @@ const markAllRead = () => {
         <strong>发布工单有更新</strong>
         <p>进入发稿页查看工单状态与已回传的发布链接。</p>
         <small>今天 08:42</small>
-        <button class="table-action" style="display:block" type="button" @click="go('distribution')">查看工单 →</button>
+        <UiAction class="table-action" style="display:block" type="button" @click="go('distribution')">查看工单 →</UiAction>
       </div>
     </div>
     <template #footer>
-      <button class="button" type="button" @click="markAllRead">全部标为已读</button>
+      <UiAction class="button" type="button" @click="markAllRead">全部标为已读</UiAction>
     </template>
   </ModalShell>
 </template>

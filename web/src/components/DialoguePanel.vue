@@ -26,9 +26,9 @@ function send(skip){
 
 <template>
   <section class="interview" aria-label="Agent 需求访谈">
-    <details v-if="turns.length" :open="pending||expanded">
-      <summary v-if="!pending">需求对话 · {{turns.length}} 轮　<span>补充 {{answers}} 次{{trace.skipped?'，已跳过其余追问':''}}</span></summary>
-      <summary v-else class="waiting" @click.prevent>正在澄清需求 · 第 {{turns.length}} 轮</summary>
+    <UiFold :locked="pending" v-if="turns.length" :open="pending||expanded">
+      <template #title><span v-if="!pending">需求对话 · {{turns.length}} 轮　<span>补充 {{answers}} 次{{trace.skipped?'，已跳过其余追问':''}}</span></span>
+      <span v-else class="waiting">正在澄清需求 · 第 {{turns.length}} 轮</span></template>
       <div v-for="(turn,i) in turns" :key="turn.askedAt" class="exchange">
         <div class="agent">
           <div class="avatar" aria-hidden="true"><Icon name="agent"/></div>
@@ -40,38 +40,38 @@ function send(skip){
         </div>
         <p v-if="turn.answeredAt" class="user">{{turn.reply || '跳过剩余追问，按现有信息继续。'}}</p>
       </div>
-    </details>
-    <form v-if="pending && editable" @submit.prevent="send(false)" class="reply">
+    </UiFold>
+    <UiForm v-if="pending && editable" @submit.prevent="send(false)" class="reply">
       <label for="agent-clarify">补充你的实际需求</label>
-      <textarea id="agent-clarify" ref="field" maxlength="200" rows="2" v-model="draft" :disabled="busy"
+      <UiField multiline id="agent-clarify" ref="field" maxlength="200" rows="2" v-model="draft" :disabled="busy"
         placeholder="用一句话说明你的要求，无需提供品牌、型号或个人信息。"
-        @keydown.ctrl.enter.prevent="!$event.isComposing && send(false)"></textarea>
+        @keydown.ctrl.enter.prevent="!$event.isComposing && send(false)"></UiField>
       <div class="actions">
         <small>已保存进度 · {{draft.length}} / 200</small>
-        <button type="button" class="def-quiet" :disabled="busy" @click="send(true)">跳过剩余追问</button>
-        <button class="def-primary" type="submit" :disabled="busy||!draft.trim()">提交回答 <Icon name="arrow"/></button>
+        <UiAction type="button" class="def-quiet" :disabled="busy" @click="send(true)">跳过剩余追问</UiAction>
+        <UiAction variant="filled" class="def-primary" type="submit" :disabled="busy||!draft.trim()">提交回答 <Icon name="arrow"/></UiAction>
       </div>
-    </form>
+    </UiForm>
     <p v-else-if="pending" class="muted">请使用有操作权限的账号回答。</p>
     <p v-if="trace.stop" class="stop">{{trace.stop}}</p>
-    <details v-if="trace.beforeRoute" class="decision">
-      <summary>原选型与调整　{{before||'暂不推荐'}} → {{decided?(after||'暂不推荐'):'重新检索中'}}</summary>
+    <UiFold v-if="trace.beforeRoute" class="decision">
+      <template #title>原选型与调整　{{before||'暂不推荐'}} → {{decided?(after||'暂不推荐'):'重新检索中'}}</template>
       <p>首问判断　{{trace.beforeRoute.why}}</p>
       <p v-for="n in firstNeeds" :key="n.id"><b>{{n.kind==='OR'?'替代':n.required?'必要':'偏好'}}</b>　{{n.label}} <small>「{{n.quote}}」</small></p>
       <p v-if="trace.beforeReview?.query">首问检索　{{trace.beforeReview.query}}</p>
       <p v-if="trace.beforeReview">原选型有 {{trace.beforeReview.pairs.length}} 对外部证据通过交叉核查。</p>
       <p v-if="trace.effective" class="transcript">两组最终回答依据的完整问题<br>{{trace.effective}}</p>
       <small v-if="trace.fingerprint">对话与决策指纹　{{trace.fingerprint}}</small>
-    </details>
+    </UiFold>
   </section>
 </template>
 
 <style scoped>
 .interview{margin:22px 0;overflow-wrap:anywhere;line-height:1.65}
-.interview details{border-top:1px solid var(--line);padding:12px 0}
-.interview summary{color:var(--primary);cursor:pointer;font-size:.95rem}
-.interview summary.waiting{display:block;color:var(--muted);cursor:default}
-.interview small,.muted,.interview summary span{color:var(--muted);font-size:.87rem}
+.interview .fold-panel{border-top:1px solid var(--line);padding:12px 0}
+.interview .fold-title{color:var(--primary);cursor:pointer;font-size:.95rem}
+.interview .fold-title.waiting{display:block;color:var(--muted);cursor:default}
+.interview small,.muted,.interview .fold-title span{color:var(--muted);font-size:.87rem}
 .agent{display:flex;align-items:flex-start;gap:14px;margin-top:16px;max-width:55em}
 .avatar{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;background:var(--primary);color:white}
 .agent b{font-size:.95rem}

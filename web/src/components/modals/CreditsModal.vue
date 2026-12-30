@@ -35,7 +35,7 @@ const tone = n => (n > 0 ? 'positive' : 'negative')
 
     <div class="card-subtitle" style="margin-bottom:8px">最近流水</div>
     <div class="table-wrap">
-      <table>
+      <UiTable>
         <thead><tr><th>时间</th><th>事由</th><th>明细</th><th>变动</th><th>余额</th></tr></thead>
         <tbody>
           <tr v-for="row in items" :key="row.id">
@@ -47,7 +47,7 @@ const tone = n => (n > 0 ? 'positive' : 'negative')
           </tr>
           <tr v-if="!items.length"><td colspan="5" class="table-sub">还没有流水记录</td></tr>
         </tbody>
-      </table>
+      </UiTable>
     </div>
 
     <div class="risk-card" style="border-left-color:var(--primary);background:var(--primary-soft);margin-top:14px">
@@ -56,7 +56,7 @@ const tone = n => (n > 0 ? 'positive' : 'negative')
     </div>
 
     <template #footer>
-      <button class="button primary" type="button" @click="closeModal">知道了</button>
+      <UiAction class="button primary" type="button" @click="closeModal">知道了</UiAction>
     </template>
   </ModalShell>
 </template>

@@ -21,17 +21,17 @@ async function choose(brand) {
 <template>
   <ModalShell title="切换品牌工作台">
     <div class="brand-options">
-      <button v-for="brand in state.brands" :key="brand.id" class="brand-option"
+      <UiAction v-for="brand in state.brands" :key="brand.id" class="brand-option"
               :class="{ active: brand.name === state.brand?.name }" type="button" @click="choose(brand)">
         <BrandLogo :brand="brand"/>
         <span><strong>{{ brand.name }}</strong><small>{{ brand.industry }} · 独立工作台</small></span>
         <Icon :name="brand.name === state.brand?.name ? 'check' : 'chevron'" />
-      </button>
+      </UiAction>
     </div>
     <template v-if="canOperate()" #footer>
-      <button class="button" type="button" @click="openModal(AddWorkspaceModal)">
+      <UiAction class="button" type="button" @click="openModal(AddWorkspaceModal)">
         <Icon name="plus" />添加品牌工作台
-      </button>
+      </UiAction>
     </template>
   </ModalShell>
 </template>

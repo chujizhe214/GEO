@@ -25,12 +25,12 @@ async function create() {
 <template>
   <ModalShell title="新建稿件">
     <label class="form-label" for="new-writing-title">稿件标题</label>
-    <input id="new-writing-title" v-model="title" class="input" maxlength="150" required
-           placeholder="例如 敏感肌屏障修护需要多久？">
+    <UiField id="new-writing-title" v-model="title" class="input" maxlength="150" required
+           placeholder="例如 敏感肌屏障修护需要多久？"/>
     <p class="form-help">创建后是草稿状态，正文保存后才能提交审核。</p>
     <template #footer>
-      <button class="button" type="button" @click="closeModal">取消</button>
-      <button class="button primary" type="button" :disabled="busy" @click="create">创建草稿</button>
+      <UiAction class="button" type="button" @click="closeModal">取消</UiAction>
+      <UiAction class="button primary" type="button" :disabled="busy" @click="create">创建草稿</UiAction>
     </template>
   </ModalShell>
 </template>

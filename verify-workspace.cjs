@@ -4,9 +4,10 @@ const {chromium}=require("playwright"),assert=require('node:assert/strict'),fs=r
 (async()=>{const out=path.resolve(__dirname,process.env.GEO_CHECK_OUTPUT || '../output/知域GEO/界面重构'),url='http://127.0.0.1:8085',browser=await chromium.launch({channel:'msedge',headless:true});
 try{
 fs.mkdirSync(out,{recursive:true})
-const page=await browser.newPage({viewport:{width:1440,height:925},locale:'zh-CN',colorScheme:'light'});const $=s=>page.locator(s), sleep=ms=>page.waitForTimeout(ms),shot=async(n,fullPage=false)=>{await sleep(300);await page.screenshot({path:path.join(out,n+'.png'),fullPage})}; const errors=[];page.on('pageerror',e=>errors.push(e.message));
-const login=async()=>{const key=process.env.GEO_OPERATOR_PASSWORD||fs.readFileSync(path.join(__dirname,'server/src/main/resources/application.yml'),'utf8').match(/GEO_OPERATOR_PASSWORD:([^}]+)/)?.[1];await $('#login-username').fill('operator');await $('#login-password').fill(key).catch(()=>{throw Error('failed to fill')}); await $('.login-card button[type=submit]').click();await $('.brand-picker').waitFor()};await page.goto(url+'/#/home')
-const pages=['home','agent','autopilot','quick','overview','monitoring','bench','insights','strategy','rewrite','optimization','lab','tasks','writing','distribution','field','attribution']
+const context=await browser.newContext({viewport:{width:1440,height:925},locale:'zh-CN',colorScheme:'light'});
+const page=await context.newPage();const $=s=>page.locator(s), sleep=ms=>page.waitForTimeout(ms),shot=async(n,fullPage=false)=>{await sleep(300);await page.screenshot({path:path.join(out,n+'.png'),fullPage})}; const errors=[];page.on('pageerror',e=>errors.push(e.message));
+const login=async()=>{const key=process.env.GEO_OPERATOR_PASSWORD||fs.readFileSync(path.join(__dirname,'server/src/main/resources/application.yml'),'utf8').match(/GEO_OPERATOR_PASSWORD:([^}]+)/)?.[1];await $('#login-username input').fill('operator');await $('#login-password input').fill(key).catch(()=>{throw Error('failed to fill')}); await $('.login-card md-filled-button').click();await $('.brand-picker').waitFor()};await page.goto(url+'/#/home')
+const pages=['home','agent','autopilot','quick','overview','monitoring','bench','insights','strategy','rewrite','optimization','lab','tasks','writing','distribution','field','attribution','defense']
 const mutations=[], broken=[]
 async function checkLens(container) {
   const lens = $(container+' .optical-lens canvas')
@@ -33,14 +34,15 @@ await $('.enter-studio').hover()
 assert.equal(await $('.lens-art .agent-loop,.lens-art button').count(),0)
 await shot('访客首页')
 await $('.enter-studio').click()
-await $('.login-dialog[open]').waitFor()
+await $('.login-dialog[data-state=open]').waitFor()
 assert.ok(page.url().endsWith('/#/home'))
-assert.equal(await page.evaluate(()=>document.activeElement.id),'login-username')
+await page.waitForFunction(()=>document.activeElement?.id==='login-username',null,{timeout:1800})
 await page.keyboard.press('Escape')
 await $('.login-dialog').waitFor({state:'detached'})
-assert.ok(await $('.enter-studio').evaluate(el=>el===document.activeElement))
+await page.waitForFunction(()=>document.activeElement?.matches('.enter-studio'),null,{timeout:1600})
 await $('.sign-in').click()
-assert.equal(await $('#login-title').textContent(),'登录知域 GEO')
+await $('.login-dialog').waitFor()
+assert.equal(await $('.login-dialog h2').textContent(),'登录知域 GEO')
 assert.equal(await $('.login-card .imprint img').evaluate(img=>img.src),logo)
 await shot('登录')
 await login()
@@ -111,7 +113,7 @@ const task = '找出竞品上榜但品牌缺席的问题，列出对应的回答
 await $('.ask textarea').fill(task)
 await $('.ask button').click()
 await $('#agent-request').waitFor()
-assert.equal(await $('#agent-request').inputValue(),task)
+assert.equal(await $('#agent-request textarea').inputValue(),task)
 assert.ok(page.url().endsWith('/#/agent'))
 await page.goto(url+'/#/home')
 await $('.home-hero').waitFor()
@@ -128,30 +130,43 @@ assert.ok(await $('.enter-studio').evaluate(el=>el===document.activeElement))
 assert.ok(await lens.isVisible())
 await page.keyboard.press('Enter')
 await $('#agent-request').waitFor({timeout:5000})
-assert.equal(await $('#agent-request').inputValue(),'','A home draft must not carry over on re-entry')
-await checkLens('.composer-heading')
+assert.equal(await $('#agent-request textarea').inputValue(),'','A home draft must not carry over on re-entry')
+await $('.compose #agent-request textarea').waitFor({ state:'visible' })
 await page.emulateMedia({reducedMotion:'reduce'})
-await $('.composer-heading .optical-lens img').waitFor({state:'visible',timeout:5000})
-await $('.composer-heading .optical-lens canvas').waitFor({state:'hidden',timeout:2000})
+assert.equal(await $('.compose .sky-art, .compose .art-object').count(),0)
+assert.equal(await $('.task-options md-switch').count(),2)
+const budget=await $('#task-cost').innerText()
+await $('.task-options md-switch').last().click()
+assert.notEqual(await $('#task-cost').innerText(),budget)
 await page.emulateMedia({reducedMotion:'no-preference'})
 await page.goto(url+'/#/autopilot')
-await checkLens('.learn-start')
-console.log('PASS · shared lens in studio and autopilot · reduced motion')
+await $('.autopilot').waitFor()
+await $('.autopilot :is(.guide-brief,.learn-start,.run-head,.ask-panel)').first().waitFor({timeout:5000})
+if(await $('.autopilot .guide-brief').count())await $('.autopilot .guide-brief a').first().waitFor({state:'visible'})
+if(await $('.learn-start .optical-lens').count())await checkLens('.learn-start')
+console.log('PASS · studio composer, task budget, and optimization workspace')
 await page.mouse.move(0,1)
 for(const [width,height,dark] of [[1366,850,false],[1024,768,true],[390,850,true],[320,780,false]]){
   await page.emulateMedia({colorScheme:dark?'dark':'light',reducedMotion:'reduce'})
   await page.setViewportSize({width,height})
   for(const route of pages){
     await page.goto(url+'/#/'+route)
-    await page.waitForFunction(r=>document.querySelector('main')?.dataset.page===r,route,{timeout:5000})
+    await page.waitForFunction(r=>r==='defense' ? document.querySelector('.defense') : document.querySelector('main')?.dataset.page===r,route,{timeout:5000})
     await page.waitForLoadState('domcontentloaded')
     await sleep(340)
+    if(route!=='home'){
+      assert.equal(await $('main .sky-art, main .art-object').count(),0,route+' contains a retired illustration')
+      assert.equal(await $('main').first().evaluate(el=>el.querySelectorAll('select, input:not(.pick-input), textarea, dialog, details, progress').length),0,route+' uses a default browser control')
+    }
     const result=await page.evaluate(()=>{
       const root=document.documentElement, main=document.querySelector('main')
       const overflow=root.scrollWidth>root.clientWidth+1
       const small=new Set(),fail=new Set(),bad=new Set()
       const key=e=>e.tagName+'.'+e.className.toString().trim().split(' ').slice(0,2).join('.')
-      const rgb=c=>c.match(/[.\d]+/g)?.map(Number)||[]
+      const rgb=c=>{
+        const parts=c.match(/[.\d]+/g)?.map(Number)||[]
+        return c.startsWith('color(srgb ') ? parts.map(v=>Math.round(v*255)) : parts
+      }
       const lum=color=>color.slice(0,3).map(t=>t/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0)
       for(const el of document.querySelectorAll('body *')){
         if(!(el instanceof HTMLElement)||el.offsetWidth===0||el.offsetHeight===0||el.closest('details:not([open]) > :not(summary)'))continue
@@ -159,16 +174,27 @@ for(const [width,height,dark] of [[1366,850,false],[1024,768,true],[390,850,true
         if(s.visibility!=='visible')continue
         const b=el.getBoundingClientRect()
         if(overflow&&(b.x<-1||b.right>root.clientWidth+1))bad.add(key(el))
-        if(root.clientWidth<=900 && el.matches('a[href], button,select,summary,input:not([type=hidden]),textarea')&&(b.width<43.8||b.height<43.8)&&!el.closest('label'))small.add(key(el))
+        if(root.clientWidth<=900 && el.matches('a[href], button,select,summary,input:not([type=hidden],.pick-input),textarea,.pick-anchor,md-icon-button')&&(b.width<43.8||b.height<43.8)&&!el.closest('label'))small.add(key(el))
         if(![...el.childNodes].some(node=>node.nodeType===3&&node.nodeValue.trim()))continue
-        let bg=el
-        while(bg && getComputedStyle(bg).backgroundColor==='rgba(0, 0, 0, 0)')bg=bg.parentElement
+        // Material draws the button surface inside the shadow root, underneath the slotted label.
+        const material=el.closest('md-filled-button,md-filled-tonal-button')
+        let bg=material?.shadowRoot?.querySelector('.background')||el
+        // A disabled Material button uses two translucent layers, not a pair of opaque colors.
+        if(material?.disabled && Number(getComputedStyle(bg).opacity)<1)continue
+        while(bg && getComputedStyle(bg).backgroundColor==='rgba(0, 0, 0, 0)' &&
+          getComputedStyle(bg).backgroundImage==='none')bg=bg.parentElement
         if(!bg)continue
-        const base=rgb(getComputedStyle(bg).backgroundColor),fg=rgb(s.color)
-        if(base.length!==3||fg.length!==3)continue
-        const ends=[lum(base),lum(fg)].sort((a,b)=>a-b)
-        const ratio=(ends[1]+.05)/(ends[0]+.05)
-        if(ratio<4.5)fail.add(key(el)+' '+fg.join()+'/'+base.join()+' '+ratio.toFixed(2))
+        const surface=getComputedStyle(bg),fg=rgb(s.color)
+        // Include opaque gradient stops instead of comparing against a hidden ancestor.
+        const colors=surface.backgroundImage.startsWith('linear-gradient(')
+          ? surface.backgroundImage.match(/rgba?\([^)]+\)/g)||[] : [surface.backgroundColor]
+        for(const color of colors){
+          const base=rgb(color)
+          if(base.length!==3||fg.length!==3)continue
+          const ends=[lum(base),lum(fg)].sort((a,b)=>a-b)
+          const ratio=(ends[1]+.05)/(ends[0]+.05)
+          if(ratio<4.5)fail.add(key(el)+' '+fg.join()+'/'+base.join()+' '+ratio.toFixed(2))
+        }
       }
       return {overflow,bad:[...bad],fail:[...fail],small:[...small],visible:main.innerText.trim().length}
     })
@@ -183,6 +209,32 @@ for(const [width,height,dark] of [[1366,850,false],[1024,768,true],[390,850,true
 console.log(JSON.stringify({layouts,pairs,undersized,errors,mutations,broken}))
 
 assert.deepEqual({layouts,pairs,undersized,errors,mutations,broken},{layouts:[],pairs:{},undersized:{},errors:[],mutations:[],broken:[]})
-console.log('PASS · 17 routes · four sizes · light/dark · read only')
+console.log('PASS · 18 routes · four sizes · light/dark · read only')
+// Exercise the shared confirmation dialog in a separate tab. Only read requests
+// may reach the local service. Intercept the billable action inside Playwright.
+const probe=await context.newPage()
+const attempts=[]
+await probe.route('**/*', route=>{
+  const req=route.request()
+  if(['GET','HEAD','OPTIONS'].includes(req.method()))return route.continue()
+  const path=new URL(req.url()).pathname
+  attempts.push(path)
+  if(path==='/api/topics' && req.method()==='POST')return route.fulfill({json:['界面回归测试样本']})
+  return route.abort()
+})
+await probe.goto(url+'/#/monitoring')
+await probe.locator('.page-actions .primary').click()
+const suggest=probe.locator('.modal-body md-filled-tonal-button')
+await suggest.click()
+await probe.locator('.confirm-pane md-text-button').click()
+await probe.locator('.confirm-pane').waitFor({state:'detached'})
+assert.deepEqual(attempts,[])
+await suggest.click()
+await probe.locator('.confirm-pane md-filled-button').click()
+await probe.waitForFunction(()=>document.querySelector('#monitor-questions')?.value.includes('界面回归测试样本'),null,{timeout:3000})
+assert.deepEqual(attempts,['/api/topics'])
+await probe.close()
+console.log('PASS · cancel and accept nested confirmation · writes intercepted')
+
 }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack);process.exitCode=1})

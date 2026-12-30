@@ -29,16 +29,29 @@ function go(route) {
 <template>
   <ModalShell title="全局搜索">
     <div class="command-search">
-      <span><Icon name="search" /></span>
-      <input v-model="query" class="input" data-search-row @keydown.enter.prevent="!$event.isComposing && items.length && go(items[0][0])" placeholder="搜索功能…" aria-label="搜索功能" autocomplete="off">
+      <UiField v-model="query" class="input" data-search-row @keydown.enter.prevent="!$event.isComposing && items.length && go(items[0][0])" placeholder="输入功能名称，按回车打开" aria-label="搜索功能" autocomplete="off">
+        <template #leading><Icon name="search"/></template>
+      </UiField>
     </div>
     <div class="command-results">
-      <button v-for="[route, meta] in items" :key="route" class="command-item" type="button" @click="go(route)">
+      <UiAction v-for="[route, meta] in items" :key="route" class="command-item" type="button" @click="go(route)">
         <span class="muted"><Icon :name="glyphOf(route)" /></span>
         <span><strong>{{ meta[1] }}</strong><small v-if="meta[0] !== meta[1] || sectionLabels[route]">{{sectionLabels[route] || meta[0]}}</small></span>
         <Icon name="arrow"/>
-      </button>
+      </UiAction>
       <p v-if="!items.length" class="form-help">没有匹配的功能。</p>
     </div>
   </ModalShell>
 </template>
+<style scoped>
+.command-search .ui-field {width:100%}
+.command-results {max-height:min(54dvh,460px);overflow:auto;scrollbar-width:thin;margin-top:14px}
+.command-results .command-item {width:100%;display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;
+  padding:10px;border-radius:16px;color:var(--ink);text-align:left;line-height:1.5}
+.command-item .muted {display:grid;place-items:center;width:36px;height:36px;border-radius:13px;background:var(--primary-soft);color:var(--primary)}
+.command-item strong {font-size:14px;font-weight:600}
+.command-item small {display:block;color:var(--muted);font-size:12px}
+.command-item:first-child,.command-item:hover {background:var(--surface-soft)}
+.command-item>.icon {color:var(--subtle)}
+.command-results .form-help {text-align:center;padding:24px 0}
+</style>

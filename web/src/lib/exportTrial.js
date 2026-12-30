@@ -104,26 +104,34 @@ export function exportTrial(container, run, plan) {
   content.classList.remove('presenting')
   content.removeAttribute('role')
   content.removeAttribute('aria-modal')
-  // A cloned select can revert to its default option. Read the actual display threshold.
-  const threshold=container.querySelector('.title-study select')?.value
+  const threshold=container.querySelector('.title-study')?.dataset.threshold
   if (threshold) {
     const caption=page.createElement('small')
     caption.textContent='标题对照按前 '+threshold+' 条判断入选'
     content.querySelector('.title-study label')?.replaceWith(caption)
   }
-  content.querySelectorAll('button,select,label,.presentbar,.progress3,script,iframe').forEach(n=>n.remove())
+  // Expand captured disclosures in the standalone, script-free report. Keep
+  // their captions when removing live controls (the triggers are buttons).
+  content.querySelectorAll('.fold-title').forEach(trigger=>{
+    const heading=page.createElement('h3')
+    heading.textContent=trigger.textContent.trim()
+    trigger.replaceWith(heading)
+  })
+  content.querySelectorAll('.fold-content').forEach(body=>{
+    body.hidden=false
+    body.removeAttribute('style')
+  })
+  content.querySelectorAll('button,.material-action,.work-select,.ui-field,label,.presentbar,.progress3,script,iframe,md-ripple').forEach(n=>n.remove())
   // Keep local citation links only when the matching evidence is included in this report.
   const evidence=new Set()
   content.querySelectorAll('.source[id]').forEach(source=>{
     evidence.add('#'+source.id)
-    source.closest('details').open=true
   })
   content.querySelectorAll('a').forEach(a=>{
     const href=a.getAttribute('href')||''
     if (a.matches('.doc-ref') && evidence.has(href)) return
     if (!/^https?:\/\//i.test(href)) a.removeAttribute('href')
   })
-  content.querySelectorAll('.reasoning,.audit details,.rounds details').forEach(details=>{ details.open=true })
   page.body.append(content)
   append('h2','版本选择与测试口径')
   plan.trace.forEach(t=>append('p',t))

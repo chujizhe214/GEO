@@ -73,8 +73,8 @@ onMounted(() => {
     </p>
     <p v-else-if="loading" class="form-help">正在读取引擎列表…</p>
     <template v-else>
-      <div v-for="engine in engines" :key="engine.id" style="padding:14px 0;border-bottom:1px solid #eceef5">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <div v-for="engine in engines" :key="engine.id" class="engine-setup">
+        <div class="engine-info">
           <div>
             <strong>{{ engine.name }}</strong>
             <small class="form-help" style="display:block">
@@ -87,13 +87,13 @@ onMounted(() => {
             <span v-else class="status-pill neutral">未配置</span>
           </div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
-          <input v-model="keys[engine.id]" class="input" type="password"
+        <div class="engine-controls">
+          <UiField v-model="keys[engine.id]" class="input" type="password"
                  :placeholder="engine.configured ? '替换为新密钥' : '粘贴 API Key'"
-                 autocomplete="new-password" spellcheck="false" style="flex:1">
-          <button class="button small primary" type="button" @click="save(engine)">保存</button>
-          <button v-if="engine.configured" class="button small" type="button" @click="verify(engine)">测试连通</button>
-          <button v-if="engine.keySource === 'local'" class="button small" type="button" @click="clear(engine)">清除</button>
+                 autocomplete="new-password" :aria-label="engine.name+' API 密钥'" spellcheck="false"/>
+          <UiAction class="button small primary" type="button" @click="save(engine)">保存</UiAction>
+          <UiAction v-if="engine.configured" class="button small" type="button" @click="verify(engine)">测试连通</UiAction>
+          <UiAction v-if="engine.keySource === 'local'" class="button small danger-soft" type="button" @click="clear(engine)">清除</UiAction>
         </div>
       </div>
       <p class="form-help" style="margin-top:14px">
@@ -101,7 +101,22 @@ onMounted(() => {
       </p>
     </template>
     <template #footer>
-      <button class="button" type="button" @click="closeModal">关闭</button>
+      <UiAction class="button" type="button" @click="closeModal">关闭</UiAction>
     </template>
   </ModalShell>
 </template>
+<style scoped>
+.engine-setup{padding:20px 0;border-bottom:1px solid var(--line)}
+.engine-setup:first-child{padding-top:0}
+.engine-info,.engine-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.engine-info{justify-content:space-between}
+.engine-info strong{font-size:16px;color:var(--ink);font-weight:620}
+.engine-info small{margin:4px 0 0;line-height:1.6}
+.engine-controls{margin-top:12px}
+.engine-controls .ui-field{flex:1 1 196px;min-width:0}
+@media(max-width:600px){
+  .engine-info{align-items:flex-start}
+  .engine-controls{gap:8px}
+  .engine-controls .ui-field{flex-basis:100%;width:100%}
+}
+</style>

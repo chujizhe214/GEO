@@ -1,3 +1,4 @@
+import { confirmAction } from '@/lib/confirm'
 import { computed, reactive } from 'vue'
 import { API, apiCall } from './api'
 import { closeModal, toast } from './ui'
@@ -353,7 +354,7 @@ export async function runCollect(questionId, webSearch = false) {
     }
     const count = questionId ? 1 : Math.min(3, state.questions.length)
     if (!count) { toast('请先添加监控问题', 'error'); return }
-    if (!confirm(`将向 ${ready.map(e => e.name).join('、')} 提交${questionId ? '当前问题' : '前 ' + count + ' 个问题'}，共 ${ready.length * count} 次 API 调用，会产生模型费用和平台积分消耗。确认采集？`)) return
+    if (!await confirmAction('确认采集模型回答？', `将向 ${ready.map(e => e.name).join('、')} 提交${questionId ? '当前问题' : '前 ' + count + ' 个问题'}，共 ${ready.length * count} 次 API 调用，会产生模型费用和平台积分消耗。确认采集？`, '开始采集')) return
     if (state.brand?.id !== brandId) return
     toast(`正在调用 ${ready.map(engine => engine.name).join('、')} 采集真实回答，请稍候…`)
     const report = await apiCall('/api/collect', {

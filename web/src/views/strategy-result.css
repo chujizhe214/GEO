@@ -7,8 +7,11 @@
   overflow-wrap: anywhere;
 }
 .trial-sheet > article {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--glass-panel);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-radius: var(--radius);
   padding: var(--panel-space);
   min-width: 0;
@@ -46,7 +49,8 @@
   font-size: 13px;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: var(--surface-soft);
+  background: var(--glass-control);
+  border: 1px solid var(--glass-stroke);
 }
 .trial-sheet .editor-note b {display:inline-flex;gap:.45rem;align-items:center;white-space:nowrap}
 .trial-sheet .editor-note.rejected b{color:var(--orange)}
@@ -67,8 +71,9 @@
   align-items: stretch;
   gap: 0;
   margin-top: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  background: var(--glass-subtle);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 16px;
 }
 .trial-sheet .vs .tinted.arm, .trial-sheet .vs .tinted.title-arm {
   min-width: 0;
@@ -91,8 +96,8 @@
   place-items: center;
   width: 23px;
   height: 23px;
-  border-radius: 6px;
-  background: var(--surface-soft);
+  border-radius: 50%;
+  background: var(--glass-raised);
   color: var(--ink);
   font: 600 13px/1 var(--font);
 }
@@ -127,7 +132,7 @@
   overflow: auto;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: #c8cad0 transparent;
+  scrollbar-color: var(--border) transparent;
   border: 0;
   border-radius: 0;
   background: none;
@@ -145,24 +150,31 @@
 .trial-sheet .output .targetref, .trial-sheet .output .doc-ref:hover {color: var(--ink);font-weight: 650}
 .trial-sheet .arm .citation-status {margin: 10px 0;font-size: 13px}
 .trial-sheet .raw-answer {font: 13px/1.8 var(--font);padding-bottom: 12px}
-.trial-sheet details {border-color: var(--line)}
-.trial-sheet details summary {padding: 9px 0;font-size: 13px}
-.trial-sheet details summary::marker {color: var(--muted)}
-.trial-sheet details summary:hover {color: var(--muted)}
-.trial-sheet .arm-body details:last-child:not([open]) summary {padding-bottom: 0}
+.trial-sheet .fold-panel {border-color: var(--line)}
+.trial-sheet .fold-panel .fold-title {padding: 9px 0;font-size: 13px}
+.trial-sheet .fold-panel .fold-title::marker {color: var(--muted)}
+.trial-sheet .fold-panel .fold-title:hover {color: var(--muted)}
+.trial-sheet .arm-body .fold-panel:last-child:not([open]) .fold-title {padding-bottom: 0}
 .trial-sheet .source {scroll-margin-top: 90px}
 .trial-sheet .source:focus {outline: 2px solid var(--ink);outline-offset: 4px;border-radius: 4px}
 .trial-sheet .audit {margin: 16px 0 0}
-.trial-sheet details.reasoning {margin-top: 16px}
-.trial-sheet .reasoning > summary {padding: 14px 0 0;font-size: 15px;font-weight: 600}
+.trial-sheet .fold-panel.reasoning {margin-top: 16px}
+.trial-sheet .reasoning > .fold-title {padding: 14px 0 0;font-size: 15px;font-weight: 600}
 .trial-sheet .reasoning ol {padding-left: 22px;margin: 10px 0;line-height: 1.8}
 .trial-sheet .reasoning li {padding: 2px 0 2px 6px}
 .trial-sheet .reasoning li::marker {color: var(--muted)}
 .trial-sheet .title-study .input {padding-block: 4px}
 .trial-sheet .title-study label, .trial-sheet .title-status {font-size: 13px;color: var(--muted)}
 .trial-sheet .title-arm p:last-child {margin-bottom: 0}
-.trial-sheet .title-study > details:not([open]) summary {padding-bottom: 0}
+.trial-sheet .title-study > .fold-panel:not([open]) .fold-title {padding-bottom: 0}
 
+/* A filtered container would clip the fixed presentation to the experiment card. */
+:global(body:has(.trial-sheet.presenting)) {overflow:hidden}
+:global(.defense .def-block:has(.trial-sheet.presenting)) {animation:none}
+:global(.research.strategy:has(> .trial-sheet.presenting)) {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
 .trial-sheet.presenting {
   --panel-space: clamp(20px, 2vw, 32px);
   --arm-space: clamp(18px, 1.6vw, 26px);
@@ -173,7 +185,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0 max(28px,calc((100vw - 1620px)/2)) 48px;
-  background: var(--bg);
+  background: var(--canvas);
 }
 .trial-sheet.presenting .presentbar {
   display: flex;
@@ -185,13 +197,18 @@
   padding: 16px 0;
   margin: 0;
   color: var(--ink);
-  background: var(--bg);
-  border: 0;
-  box-shadow: none;
+  background: var(--glass-raised);
+  backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-stroke);
+  box-shadow: var(--glass-shadow);
+  border-radius: 0 0 18px 18px;
+  margin-bottom: 16px;
+  padding-inline: var(--panel-space);
 }
 .trial-sheet.presenting .report-brand {display: flex;align-items: center;gap: 18px}
 .trial-sheet.presenting .report-brand strong {display: flex;font-size: 19px}
 .trial-sheet.presenting .report-brand .imprint {font-size: inherit}
+.trial-sheet.presenting .report-brand :deep(.imprint img) {filter:grayscale(1)}
 .trial-sheet.presenting .report-brand > span {border-left: 1px solid var(--line);padding-left: 18px;font-size: 16px}
 .trial-sheet.presenting .report-brand small {color: var(--muted)}
 .trial-sheet.presenting .presentbar kbd {font: 12px var(--font);color: var(--muted)}
@@ -221,7 +238,8 @@
   .trial-sheet, .trial-sheet.presenting {--panel-space: 14px;--arm-space: 12px}
   .trial-sheet.presenting {padding-inline: 12px}
   .trial-sheet.presenting .trial-question {font-size: 18px}
-  .trial-sheet.presenting .report-brand {gap: 8px}
+  .trial-sheet.presenting .presentbar {gap: 8px;flex-wrap: wrap}
+  .trial-sheet.presenting .report-brand {gap: 8px;flex-wrap: wrap}
   .trial-sheet.presenting .report-brand strong {font-size: 15px}
   .trial-sheet.presenting .report-brand > span {font-size: 13px;padding-left: 8px}
   .trial-sheet.presenting .presentbar .button {font-size: 12px;padding: 6px;gap: 4px}

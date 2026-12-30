@@ -7,7 +7,8 @@ import ModalShell from '../ModalShell.vue'
 const props = defineProps({
   title: { type: String, default: '品牌知识库' },
   hint: { type: String, default: '' },
-  entries: { type: Array, default: () => [] }
+  entries: { type: Array, default: () => [] },
+  readOnly: Boolean
 })
 
 async function ask(title) {
@@ -26,12 +27,12 @@ async function ask(title) {
           <p v-for="(line, index) in textLines(entry.excerpt)" :key="index">{{ line }}</p>
           <a v-if="/^https:\/\//i.test(entry.url || '')" :href="entry.url" target="_blank" rel="noopener noreferrer">查看来源</a>
         </div>
-        <button class="button agent-knowledge-prompt" type="button" @click="ask(entry.title)">向智能体提问</button>
+        <UiAction v-if="!readOnly" class="button agent-knowledge-prompt" type="button" @click="ask(entry.title)">向智能体提问</UiAction>
       </article>
     </template>
     <p v-else>该分类下暂无条目。</p>
     <template #footer>
-      <button class="button" type="button" @click="closeModal">关闭</button>
+      <UiAction class="button" type="button" @click="closeModal">关闭</UiAction>
     </template>
   </ModalShell>
 </template>

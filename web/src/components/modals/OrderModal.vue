@@ -59,30 +59,30 @@ async function submit() {
     <template v-else>
       <div class="form-group">
         <label class="form-label" for="order-result">处理结果</label>
-        <select id="order-result" v-model="result" class="select">
-          <option value="register">登记发布链接</option>
-          <option value="cancel">作废工单</option>
-        </select>
+        <WorkSelect id="order-result" v-model="result">
+          <WorkOption value="register">登记发布链接</WorkOption>
+          <WorkOption value="cancel">作废工单</WorkOption>
+        </WorkSelect>
       </div>
       <div class="form-group">
         <label class="form-label" for="order-url">发布链接（登记时必填）</label>
-        <input id="order-url" v-model="url" class="input" type="url" maxlength="2048"
-               placeholder="https://example.com/article">
+        <UiField id="order-url" v-model="url" class="input" type="url" maxlength="2048"
+               placeholder="https://example.com/article"/>
       </div>
       <div class="form-group">
         <label class="form-label" for="order-note">说明（作废时必填）</label>
-        <textarea id="order-note" v-model="note" class="textarea" rows="3" maxlength="500" />
+        <UiField multiline id="order-note" v-model="note" class="textarea" rows="3" maxlength="500" />
       </div>
       <label class="check-card">
-        <input v-model="confirmed" type="checkbox" class="checkbox">确认处理结果
+        <UiChoice v-model="confirmed" class="checkbox"/>确认处理结果
       </label>
     </template>
 
     <template #footer>
-      <button class="button" type="button" @click="closeModal">{{ pending ? '关闭' : '关闭' }}</button>
-      <button v-if="pending" class="button primary" type="button" :disabled="!confirmed || busy" @click="submit">
+      <UiAction class="button" type="button" @click="closeModal">{{ pending ? '关闭' : '关闭' }}</UiAction>
+      <UiAction v-if="pending" class="button primary" type="button" :disabled="!confirmed || busy" @click="submit">
         确认处理
-      </button>
+      </UiAction>
     </template>
   </ModalShell>
 </template>

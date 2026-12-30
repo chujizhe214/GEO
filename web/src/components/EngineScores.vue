@@ -16,7 +16,7 @@ const engineRows = computed(() => [...props.engines].sort((a,b) => b.score-a.sco
     <div class="card-body">
       <div v-if="engineRows.length" class="engine-lines">
         <div v-for="engine in engineRows" :key="engine.name" class="engine-line">
-          <span class="model-name" :title="engine.name">{{ engine.name }}</span>
+          <span class="model-name" :data-hint="engine.name">{{ engine.name }}</span>
           <small>{{engine.sampleSize}} 条</small>
           <div class="score-track"><i :style="{ width: Math.min(100, engine.score) + '%' }" /></div>
           <strong>{{ engine.score }}</strong>

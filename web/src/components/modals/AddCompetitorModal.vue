@@ -28,24 +28,24 @@ async function submit() {
   <ModalShell title="添加竞品品牌" subtitle="加入后，同一批 AI 回答里出现的该品牌会被统计进声量份额">
     <div class="form-group">
       <label class="form-label" for="new-competitor-name">竞品名称 <small>必填</small></label>
-      <input id="new-competitor-name" v-model="form.name" class="input" maxlength="40"
-             placeholder="例如 智谱 GLM" autocomplete="off">
+      <UiField id="new-competitor-name" v-model="form.name" class="input" maxlength="40"
+             placeholder="例如 智谱 GLM" autocomplete="off"/>
       <div class="form-help">必须与 AI 回答里的写法一致，否则统计不到</div>
     </div>
     <div class="form-group">
       <label class="form-label" for="new-competitor-aliases">别名 <small>选填，逗号分隔</small></label>
-      <input id="new-competitor-aliases" v-model="form.aliases" class="input" maxlength="200"
-             placeholder="智谱,GLM,ChatGLM" autocomplete="off">
+      <UiField id="new-competitor-aliases" v-model="form.aliases" class="input" maxlength="200"
+             placeholder="智谱,GLM,ChatGLM" autocomplete="off"/>
       <div class="form-help">回答里可能用简称或英文名，填上别名可避免漏计</div>
     </div>
     <div class="form-group">
       <label class="form-label">所属行业</label>
-      <input class="input" :value="industry || '未填写'" readonly>
+      <UiField class="input" :value="industry || '未填写'" readonly/>
       <div class="form-help">仅当前工作台会使用这个竞品</div>
     </div>
     <template #footer>
-      <button class="button" type="button" @click="closeModal">取消</button>
-      <button class="button primary" type="button" :disabled="busy" @click="submit">加入比对</button>
+      <UiAction class="button" type="button" @click="closeModal">取消</UiAction>
+      <UiAction class="button primary" type="button" :disabled="busy" @click="submit">加入比对</UiAction>
     </template>
   </ModalShell>
 </template>

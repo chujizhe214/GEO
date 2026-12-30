@@ -10,7 +10,7 @@ defineProps({
 <template>
   <ModalShell title="信源结构逐日归因" subtitle="Jaccard 集合距离与 Bray–Curtis 份额距离，按日对比" wide>
     <div class="table-wrap">
-      <table>
+      <UiTable>
         <thead><tr><th>日期区间</th><th>集合距离</th><th>份额距离</th><th>新增信源</th><th>流失信源</th><th>判定</th></tr></thead>
         <tbody>
           <tr v-for="(jump, index) in stability.jumps" :key="index">
@@ -26,13 +26,13 @@ defineProps({
             </td>
           </tr>
         </tbody>
-      </table>
+      </UiTable>
     </div>
     <p class="form-help" style="margin-top:12px">
       判定规则：单次份额距离超过日均两倍且大于 0.05 时标记为异常，说明信源结构发生突变而非日常波动。
     </p>
     <template #footer>
-      <button class="button primary" type="button" @click="closeModal">关闭</button>
+      <UiAction class="button primary" type="button" @click="closeModal">关闭</UiAction>
     </template>
   </ModalShell>
 </template>

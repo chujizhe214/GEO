@@ -101,13 +101,13 @@ async function showHistory() {
 <template>
   <PageHeading title="数据快查" desc="直接查询监测结果、竞品表现和稿件状态。">
     <template v-if="state.online">
-      <button class="button" type="button" @click="showKnowledge">品牌知识库</button>
-      <button class="button" type="button" @click="showHistory">对话记录</button>
+      <UiAction class="button" type="button" @click="showKnowledge"><Icon name="layers"/>品牌知识库</UiAction>
+      <UiAction class="button" type="button" @click="showHistory"><Icon name="history"/>对话记录</UiAction>
     </template>
   </PageHeading>
 
   <div class="agent-layout">
-    <section class="card agent-chat">
+    <section class="card agent-chat" :class="{intro:!state.chat.length}">
       <div v-if="state.chat.length" ref="scroller" class="chat-scroll" role="log" aria-label="智能体对话" @scroll.passive="trackScroll">
         <template v-for="(message, index) in state.chat" :key="index">
           <div v-if="message.role === 'user'" class="chat-message user">
@@ -115,14 +115,14 @@ async function showHistory() {
           </div>
           <div v-else class="chat-message">
             <div class="message-bubble">
-              <AgentSignature :active="index === state.chat.length-1"/>
+              <AgentSignature/>
               <div v-if="message.pending" class="agent-waiting">
                 <span class="agent-progress" aria-hidden="true"><i /><i /><i /></span>
                 <span role="status">正在查询品牌资料…</span>
               </div>
               <template v-else-if="message.error">
                 <p role="status">{{ message.error }}</p>
-                <button class="table-action" type="button" @click="retry(index)">重试</button>
+                <UiAction class="table-action" type="button" @click="retry(index)">重试</UiAction>
               </template>
               <AgentAnswer v-else-if="message.answer" :answer="message.answer"
                            :animate="!message.viewed && index === state.chat.length-1"
@@ -133,15 +133,18 @@ async function showHistory() {
       </div>
 
       <div v-if="state.online" class="chat-input-area">
-        <label v-if="!state.chat.length" class="query-label" for="quick-question">查询{{ state.brand?.name }}的资料</label>
+        <header v-if="!state.chat.length" class="query-title">
+          <label for="quick-question">查询{{state.brand?.name}}的资料</label>
+          <p>可查询已保存的品牌资料和监测记录。</p>
+        </header>
         <div class="chat-input-box">
-          <textarea id="quick-question" v-model="input" maxlength="1000" placeholder="例如，TOP3 推荐率怎么算？"
+          <UiField multiline id="quick-question" rows="3" v-model="input" maxlength="1000" placeholder="例如，TOP3 推荐率怎么算？"
                     aria-label="给 Agent 发送任务" @keydown="onKeydown" />
           <div class="chat-input-tools">
-            <label class="form-help"><input type="checkbox" v-model="smart"> 用 DeepSeek 理解任务（发送提问并产生 API 费用）</label>
-            <button class="chat-send" type="button" aria-label="发送" :disabled="busy || !input.trim()" @click="send">
+            <label class="form-help"><UiChoice toggle v-model="smart"/><span>用 DeepSeek 理解提问<small>开启后会发送提问并产生 API 费用</small></span></label>
+            <UiAction class="button primary" type="button" aria-label="发送" :disabled="busy || !input.trim()" @click="send">
               发送<Icon name="arrow" :size="15" />
-            </button>
+            </UiAction>
           </div>
         </div>
       </div>
@@ -155,10 +158,10 @@ async function showHistory() {
         <h3>快捷提问</h3>
         <p v-if="smart && state.online" class="form-help">点击会直接发送问题并产生 DeepSeek API 费用。</p>
         <div class="agent-prompt-list">
-          <button v-for="[glyph,prompt] in prompts" :key="prompt" class="prompt-card" type="button"
+          <UiAction v-for="[glyph,prompt] in prompts" :key="prompt" class="prompt-card" type="button"
                   :disabled="!state.online || busy" @click="sendPrompt(prompt)">
-            <Icon :name="glyph" :size="16" />{{ prompt }}<Icon name="arrow" :size="15" />
-          </button>
+            <span><Icon :name="glyph" :size="18"/></span>{{prompt}}<Icon name="arrow" :size="16"/>
+          </UiAction>
         </div>
       </div>
     </aside>
@@ -174,9 +177,8 @@ async function showHistory() {
   min-height: 0;
 }
 .agent-layout > .card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   height: auto;
   min-height: 0;
   min-width: 0;
@@ -190,71 +192,57 @@ async function showHistory() {
 .agent-layout .chat-message:last-child { margin-bottom: 0; }
 .agent-layout .message-bubble { max-width: 100%; font-size: 16px; background: none; padding: 0; width:100% }
 .agent-layout .chat-message.user .message-bubble {
-  background: var(--surface-soft);
+  background: var(--glass-raised);
+  box-shadow: var(--paper-edge), var(--glass-shadow);
   color: var(--ink);
-  border-radius: var(--radius);
+  border-radius: 18px 18px 5px 18px;
   padding: 10px 15px;
   width:fit-content;max-width: 86%;
 }
-.agent-layout .chat-input-area, .agent-layout .task-panel-section { border: 0; padding: 20px; }
-.chat-scroll + .chat-input-area { border-top: 1px solid var(--line); }
-.agent-layout h3, .query-label { font-size: 15px; font-weight: 620; display: block; margin: 0 0 14px; }
-.chat-input-box {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 0;
+.agent-layout .chat-input-area,.agent-layout .task-panel-section {border:0;padding:var(--panel-pad);position:relative;z-index:1}
+.agent-layout .agent-chat.intro{display:block}
+.chat-scroll+.chat-input-area{padding-top:12px}
+.query-title{margin-bottom:16px}
+.query-title label{display:block;font-size:18px;font-weight:620;line-height:1.5;overflow-wrap:anywhere;margin-bottom:6px;cursor:text}
+.query-title p{color:var(--muted);margin:0;line-height:1.65;font-size:14px}
+.agent-layout .chat-input-box{
+  background:var(--glass-control);border:1px solid var(--glass-stroke);border-radius:18px;
+  padding:6px 16px 14px;box-shadow:inset 0 1px 4px rgb(0 0 0 / .065);display:block
 }
-.chat-input-box:focus-within { border-color: var(--ink); box-shadow: none; }
-.chat-input-box textarea {
-  display: block;
-  font-size: 14px;
-  line-height: 1.7;
-  min-height: 70px;
-  padding: 12px 14px;
-  color: var(--ink);
-  background: none;
-  resize: vertical;
+.agent-layout .chat-input-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--fill-2)}
+#quick-question{display:flex;width:100%;background:none;--md-outlined-text-field-outline-width:0px;
+  --md-outlined-text-field-hover-outline-width:0px;--md-outlined-text-field-focus-outline-width:0px;
+  --md-outlined-text-field-leading-space:0px;--md-outlined-text-field-trailing-space:0px;
+  --md-outlined-text-field-input-text-size:16px;--md-outlined-text-field-input-text-line-height:26px}
+.agent-layout .chat-input-tools{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:14px 0 0;margin-top:6px;gap:12px;flex-wrap:wrap;align-items:center}
+.chat-input-tools .form-help{font-size:14px;color:var(--ink);display:flex;align-items:center;gap:10px;margin:0;cursor:pointer}
+.chat-input-tools small{display:block;font-size:12px;color:var(--muted);line-height:1.5}
+.chat-input-tools .primary{margin-left:auto}
+.agent-layout .task-panel{display:block;overflow:visible}
+.task-panel h3{font-size:17px;font-weight:640;margin:0 0 14px}
+.agent-prompt-list{display:grid;margin:0;gap:10px}
+.agent-prompt-list .prompt-card{
+  border:1px solid var(--glass-stroke);font-size:14px;display:flex;align-items:center;gap:10px;
+  background:var(--glass-control);box-shadow:var(--glass-highlight),0 2px 8px rgb(0 0 0 / .035);
+  padding:9px 13px;color:var(--ink);border-radius:16px;line-height:1.6;text-align:left
 }
-.chat-input-box textarea::placeholder { color: var(--muted); }
-.chat-input-tools { border-top: 1px solid var(--line); padding: 10px 12px; gap: 12px; }
-.chat-input-tools .form-help { font-size: 12px; display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; }
-.chat-input-tools input { flex-shrink: 0; margin: 0; width: 14px; height: 14px; }
-.chat-send {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  width: auto;
-  height: 33px;
-  padding: 0 12px;
-  font-size: 13px;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
+.prompt-card span{display:grid;place-items:center;flex:none;width:20px;height:28px;margin:0;color:var(--muted)}
+.prompt-card>.icon{margin-left:auto;color:var(--subtle);flex-shrink:0}
+.prompt-card:enabled:hover{background:var(--glass-hover);border-color:var(--border)}
+.chat-message :deep(.agent-answer-details .fold-panel){
+  border:1px solid var(--glass-stroke);background:var(--glass-control);
+  border-radius:16px;padding:0 14px;margin:12px 0
 }
-.chat-send:enabled:hover { background: var(--primary-dark); }
-.agent-layout .task-panel { display: block; }
-.agent-prompt-list { display: grid; gap: 2px; margin: 0 -9px -6px; }
-.prompt-card {
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 0;
-  background: none;
-  padding: 10px;
-  color: var(--ink);
-  border-radius: var(--radius-sm);
+.chat-message :deep(.agent-answer-details .fold-title){min-height:44px}
+@media(max-width:960px){
+  .agent-layout{grid-template-columns:minmax(0,1fr);gap:16px}
+  .agent-prompt-list{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));column-gap:16px}
 }
-.prompt-card .icon { color: var(--muted); flex-shrink: 0; }
-.prompt-card .icon:last-child { margin-left: auto; }
-.prompt-card:enabled:hover { background: var(--surface-soft); }
-@media (max-width: 960px) {
-  .agent-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .agent-prompt-list { grid-template-columns: repeat(auto-fit, minmax(min(275px, 100%), 1fr)); gap: 2px 16px; }
-}
-@media (max-width: 600px) {
-  .agent-layout .chat-scroll, .agent-layout .chat-input-area, .agent-layout .task-panel-section { padding: 14px; }
-  .chat-input-tools { flex-wrap: wrap; padding: 10px; }
-  .chat-send { margin-left: auto; }
+@media(max-width:600px){
+  .agent-layout .chat-scroll,.agent-layout .chat-input-area,.agent-layout .task-panel-section,.agent-chat.intro .chat-input-area{padding:16px}
+  .agent-layout .chat-input-box{padding:4px 12px 12px}
+  .query-title{margin-bottom:16px;padding-right:0}
+  .query-title p{font-size:13px}
+  .chat-input-tools .primary{width:100%}
 }
 </style>

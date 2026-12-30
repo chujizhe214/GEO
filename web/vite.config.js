@@ -7,14 +7,22 @@ const outDir = fileURLToPath(new URL('../server/src/main/resources/static', impo
 export default defineConfig({
   // 构建产物由 Spring Boot 作为静态资源直接对外提供，因此使用相对路径，避免部署路径不同导致 404
   base: './',
-  plugins: [vue()],
+  plugins: [vue({ template:{ compilerOptions:{ isCustomElement: tag => tag.startsWith('md-') } } })],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) }
   },
   build: {
     outDir,
     emptyOutDir: true,
-    assetsDir: 'assets'
+    assetsDir: 'assets',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/@material/')) return 'material'
+          if (id.includes('/node_modules/reka-ui/')) return 'primitives'
+        }
+      }
+    }
   },
   server: {
     port: 5173,

@@ -17,7 +17,7 @@ defineProps({
       <p style="line-height:1.8">{{ message }}</p>
     </div>
     <template #footer>
-      <button class="button primary" type="button" @click="closeModal">知道了</button>
+      <UiAction class="button primary" type="button" @click="closeModal">知道了</UiAction>
     </template>
   </ModalShell>
 </template>

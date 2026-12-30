@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="agent-reply">
     <div ref="body" class="reply-body" :aria-busy="writing"></div>
-    <button v-if="writing" class="show-full" type="button" @click="finish">显示全文</button>
+    <UiAction v-if="writing" class="show-full" type="button" @click="finish">显示全文</UiAction>
   </div>
 </template>
 

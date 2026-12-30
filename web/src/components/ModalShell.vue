@@ -1,42 +1,29 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogDescription, DialogClose } from 'reka-ui'
 import { closeModal } from '@/ui'
+import { confirmation } from '@/lib/confirm'
 import Icon from './Icon.vue'
-
-const props = defineProps({
-  title: { type: String, default: '' },
-  subtitle: { type: String, default: '' },
-  wide: { type: Boolean, default: false }
-})
-
-const root = ref(null)
-const trigger = document.activeElement
-onBeforeUnmount(() => {
-  nextTick(() => { if (trigger?.isConnected && !document.querySelector('.modal-backdrop')) trigger.focus() })
-})
-
-onMounted(() => {
-  nextTick(() => {
-    const initial = root.value?.querySelector('[data-search-row]') ||
-      root.value?.querySelector('input:not(:disabled), textarea:not(:disabled)') ||
-      root.value?.querySelector('button:not(:disabled)')
-    initial?.focus()
-  })
-})
+import { focusDialogField } from '@/ui-kit/focus'
+defineProps({title:String,subtitle:String,wide:Boolean})
+function escape(event) {
+  if (confirmation.value || document.querySelector('.pick-anchor.active')) event.preventDefault()
+}
 </script>
-
 <template>
-  <div class="modal-backdrop" @click.self="closeModal">
-    <section ref="root" class="modal" :class="{ wide }" role="dialog" aria-modal="true" :aria-label="title">
-      <div class="modal-header">
-        <div>
-          <h2>{{ title }}</h2>
-          <p v-if="subtitle">{{ subtitle }}</p>
+  <DialogRoot :open="true" @update:open="!$event && closeModal()">
+    <DialogPortal>
+      <DialogOverlay class="layer-mask"/>
+      <DialogContent class="dialog-pane modal" :class="{wide}" @open-auto-focus="focusDialogField" @escape-key-down="escape">
+        <div class="modal-header">
+          <div>
+            <DialogTitle>{{title}}</DialogTitle>
+            <DialogDescription :class="{'visually-hidden':!subtitle}">{{subtitle || title}}</DialogDescription>
+          </div>
+          <DialogClose as-child><UiAction variant="icon" class="modal-close" aria-label="关闭"><Icon name="close" :size="18"/></UiAction></DialogClose>
         </div>
-        <button class="modal-close" type="button" aria-label="关闭" @click="closeModal"><Icon name="close" :size="15" /></button>
-      </div>
-      <div class="modal-body"><slot /></div>
-      <div v-if="$slots.footer" class="modal-footer"><slot name="footer" /></div>
-    </section>
-  </div>
+        <div class="modal-body"><slot/></div>
+        <div v-if="$slots.footer" class="modal-footer"><slot name="footer"/></div>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>

@@ -35,13 +35,13 @@ const rank = n => n ? '第 ' + n + ' 名' : '—'
         </div>
       </div>
       <p v-if="intent && !selected.length">没有足够证据支持本次需求。</p>
-      <details>
-        <summary>全部 {{insights.evidence.length}} 条候选原文 · 原稿未出现的属性 {{insights.missing.slice(0,5).join('、') || '无'}}</summary>
+      <UiFold>
+        <template #title>全部 {{insights.evidence.length}} 条候选原文 · 原稿未出现的属性 {{insights.missing.slice(0,5).join('、') || '无'}}</template>
         <p v-for="m in insights.evidence" :key="m.fact.id">
           <b>{{m.fact.id}}　{{m.similarity.toFixed(4)}}</b>　{{m.fact.excerpt}}
           <a :href="m.fact.url" target="_blank" rel="noopener noreferrer">{{m.fact.publisher}} ↗</a>
         </p>
-      </details>
+      </UiFold>
       <h3 class="archive-heading">历史联网回答</h3>
       <p>监测原题　{{insights.monitored}}</p>
       <p class="sub">下列 {{insights.observations}} 条回答中，{{insights.targetMentions}} 条提到 {{report.source.vehicle}}。这些历史样本仅用于分析选材。</p>
@@ -50,22 +50,22 @@ const rank = n => n ? '第 ' + n + ' 名' : '—'
           <h4>引用来源 · {{insights.domains.length}} 个域名</h4>
           <p class="sub">每条回答中同一域名计一次，点击查看引用页面。</p>
           <div v-for="d in insights.domains.slice(0,6)" :key="d.host" class="source-row">
-            <a :href="d.sample.url" :title="d.sample.title" target="_blank" rel="noopener noreferrer">{{d.host}} ↗</a>
+            <a :href="d.sample.url" :data-hint="d.sample.title" target="_blank" rel="noopener noreferrer">{{d.host}} ↗</a>
             <span>{{d.count}} 条回答</span>
           </div>
-          <details v-if="insights.domains.length">
-            <summary>全部域名与样本编号</summary>
+          <UiFold v-if="insights.domains.length">
+            <template #title>全部域名与样本编号</template>
             <p v-for="d in insights.domains" :key="d.host"><b>{{d.host}}</b> · {{d.count}} 条 · {{d.modes.join(' / ')}} · 样本 #{{d.answer}}</p>
-          </details>
+          </UiFold>
         </div>
         <div>
           <h4>竞品与属性共现</h4>
           <p class="sub">同一句里的属性供选题参考，不能视作推荐原因。</p>
-          <details v-for="r in insights.rivals" :key="r.name">
-            <summary>{{r.name}}　{{r.mentions}} 条提及　{{r.aspects.join('、') || '无共现属性'}}</summary>
+          <UiFold v-for="r in insights.rivals" :key="r.name">
+            <template #title>{{r.name}}　{{r.mentions}} 条提及　{{r.aspects.join('、') || '无共现属性'}}</template>
             <p v-if="r.answer">回答 #{{r.answer}} 摘录　{{r.quote}}</p>
             <p v-else>本批回答没有提及该竞品。</p>
-          </details>
+          </UiFold>
           <p v-if="!insights.rivals.length">本工作台没有配置竞品。</p>
         </div>
       </div>
@@ -93,7 +93,7 @@ const rank = n => n ? '第 ' + n + ' 名' : '—'
     <p v-if="intent && report.result">原稿在本题排第 {{report.result.before.position}}，在对照题排第 {{report.result.control.before}}。只有前 {{report.source.k}} 条能送入模型。</p>
     <template v-if="!report.policy">
       <p class="sub">先排除证据不足、相同资料下曾被撤回、挤入无关对照题前列或使原稿跌出前列的方案。优先选能入围的方案，再按策略顺序和检索名次选择。横线表示没有试排。</p>
-      <details><summary>固定对照题</summary><p>{{report.control}}</p></details>
+      <UiFold><template #title>固定对照题</template><p>{{report.control}}</p></UiFold>
     </template>
   </section>
   <section v-else-if="panel===3 && draft" class="paper audit-steps">
@@ -108,11 +108,11 @@ const rank = n => n ? '第 ' + n + ' 名' : '—'
       <div>
         <h3 class="primary-text">实验草案 · {{draft.passages.length}} 个片段</h3>
         <p class="passage" v-for="(p,i) in draft.passages" :key="i">{{p.text}}</p>
-        <details v-for="f in draft.facts" :key="f.id">
-          <summary>{{f.id}}　{{f.publisher}}　{{f.date}}</summary>
+        <UiFold v-for="f in draft.facts" :key="f.id">
+          <template #title>{{f.id}}　{{f.publisher}}　{{f.date}}</template>
           <p>{{f.excerpt}}</p><a :href="f.url" target="_blank" rel="noopener noreferrer">原始页面 ↗</a>
           <p><small>抓取于 {{displayTime(f.fetchedAt)}}<br>来源 SHA-256　{{f.sha256}}</small></p>
-        </details>
+        </UiFold>
       </div>
     </div>
     <p class="sub">草案 SHA-256　{{run.draftHash}}</p>

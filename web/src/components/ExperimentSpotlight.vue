@@ -37,7 +37,7 @@ defineExpose({ refresh })
 </script>
 
 <template>
-  <section class="card spotlight" aria-label="本机策略实验">
+  <section v-if="trial || problem || plan" class="card spotlight" aria-label="本机策略实验">
     <div class="current">
       <span class="lab-icon"><Icon name="flask"/></span>
       <div>
@@ -64,8 +64,8 @@ defineExpose({ refresh })
     </div>
     <div class="spot-actions">
       <div v-if="trials.length>1 && !problem" class="turn">
-          <button aria-label="上一次盲测" title="上一次盲测" @click="index++" :disabled="index===trials.length-1"><Icon name="chevron"/></button>
-          <button aria-label="下一次盲测" title="下一次盲测" @click="index--" :disabled="index===0"><Icon name="chevron"/></button>
+          <UiAction aria-label="上一次盲测" title="上一次盲测" @click="index++" :disabled="index===trials.length-1"><Icon name="chevron"/></UiAction>
+          <UiAction aria-label="下一次盲测" title="下一次盲测" @click="index--" :disabled="index===0"><Icon name="chevron"/></UiAction>
         </div>
       <RouterLink class="button small" :to="experiment">{{trial && !problem ? '查看前后回答':'进入策略实验室'}}<Icon name="arrow"/></RouterLink>
     </div>
@@ -78,9 +78,9 @@ defineExpose({ refresh })
 .current{gap:13px;flex-shrink:0}
 .current h2{font-size:15px;font-weight:600;margin:0 0 5px}
 .current h2 span{color:var(--muted);font:500 13px var(--numbers)}
-.lab-icon{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft)}
+.lab-icon{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--glass-stroke);border-radius:50%;background:var(--glass-control);box-shadow:var(--glass-highlight)}
 time,.summary{font-size:12px;color:var(--muted)}
-.summary{flex:1;gap:clamp(22px,4vw,76px);padding-left:clamp(18px,2.3vw,40px);border-left:1px solid var(--line)}
+.summary{flex:1;min-width:0;overflow-wrap:anywhere;gap:clamp(22px,4vw,76px);padding-left:clamp(18px,2.3vw,40px);border-left:1px solid var(--line)}
 .ranks{margin-top:4px;gap:9px;font-size:15px;color:var(--muted);white-space:nowrap}
 .ranks .icon{width:17px;color:var(--subtle)}
 .ranks strong{font-weight:650;color:var(--ink)}
@@ -88,8 +88,8 @@ p{line-height:1.6;color:var(--ink);font-size:13px;margin:5px 0 0}
 .spot-actions{margin-left:auto;gap:14px}
 .spot-actions a{text-decoration:none}
 .spot-actions a .icon{width:15px;height:15px}
-.turn{gap:2px}
-.turn button{display:grid;place-items:center;width:29px;height:31px;cursor:pointer;border:0;border-radius:6px;background:none;color:var(--ink)}
+.turn{gap:2px;border-radius:var(--pill);background:var(--glass-control);box-shadow:var(--glass-highlight);padding:2px}
+.turn button{display:grid;place-items:center;width:32px;height:32px;cursor:pointer;border:0;border-radius:50%;background:none;color:var(--ink)}
 .turn button:hover:not(:disabled){background:var(--surface-soft)}
 .turn button:disabled{opacity:.28;cursor:default}
 .turn button:first-child .icon{transform:rotate(180deg)}
@@ -104,15 +104,24 @@ p{line-height:1.6;color:var(--ink);font-size:13px;margin:5px 0 0}
  .summary{grid-column:1/-1;grid-row:2;padding:0;border:0}
  .current h2{font-size:14px}
 }
+@media(max-width:900px){
+ .turn button{min-width:44px;min-height:44px}
+ .spot-actions a.button{min-height:44px}
+}
+@container work (max-width:510px){
+ .spotlight{grid-template-columns:minmax(0,1fr)}
+ .spot-actions{justify-content:space-between;flex-wrap:wrap;width:100%;gap:8px}
+ .summary{flex-wrap:wrap}
+ .ranks{white-space:normal;flex-wrap:wrap}
+}
 @media(max-width:535px){
  .spotlight{padding:15px;gap:13px}
  .summary{align-items:flex-start;gap:16px;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px}
  .spot-actions .button{padding:5px 8px}
- .turn button{width:23px}
  .spot-actions a .icon{display:none}
  .ranks{font-size:13px;gap:4px}
  .decision p{font-size:12px}
  .decision span,time{font-size:11px}
 }
-@media(max-width:369px){.spotlight{gap:8px;padding:12px}.spot-actions .button{font-size:11px;padding:4px 6px}.turn button{padding:0;width:19px}.spotlight time{font-size:10px}}
+@media(max-width:369px){.spotlight{gap:8px;padding:12px}.spot-actions .button{font-size:11px;padding:4px 6px}.turn button{padding:0}.spotlight time{font-size:10px}}
 </style>

@@ -1,4 +1,6 @@
 <script setup>
+import ExperimentGuide from '@/components/ExperimentGuide.vue'
+import { confirmAction } from '@/lib/confirm'
 import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { state,canOperate } from '@/store'
@@ -13,6 +15,13 @@ const selected=ref(Number(route.query.study)||0), home=ref(null), busy=ref(false
 const tabs = ['现场实验','知识版本','信源回测','实验记录']
 const panel=ref('现场实验'),question=ref(''),focus=ref(Number(route.query.run)||0)
 const plan=computed(()=>home.value?.plan)
+const showGuide=computed(()=>home.value && !plan.value && !selected.value && !error.value)
+const requirements=computed(()=>[
+  {label:'有真实回答的监测问题',ready:state.questions.some(q=>q.realSample>0),
+    detail:state.questions.filter(q=>q.realSample>0).length+' 个问题已采集到真实回答。'},
+  {label:'可用于盲测的改写稿',ready:false,detail:'先完成一次循证改写，保留原稿及引用依据。'},
+  {label:'冻结实验资料',ready:false,detail:'选定改写稿后，固定原稿、候选稿和对照题。'}
+])
 const spec=computed(()=>plan.value&&JSON.parse(plan.value.snapshot))
 const trials=computed(()=>home.value?.history||[])
 const current=computed(()=>trials.value.find(t=>t.id===focus.value))
@@ -65,8 +74,8 @@ function change(){
 function refine(){
  return post('refine','?brandId='+brandId+'&planId='+plan.value.id)
 }
-function rollback(){
- if(confirm('撤销本版本试用并移除本实验写入的知识条目？原知识、文章、历史实验均保留。已撤销的版本不会自动重新启用。'))
+async function rollback(){
+ if(await confirmAction('撤销知识版本试用？', '撤销本版本试用并移除本实验写入的知识条目？原知识、文章、历史实验均保留。已撤销的版本不会自动重新启用。', '撤销试用', true))
   post('rollback','?brandId='+brandId+'&planId='+plan.value.id)
 }
 function show(t){
@@ -79,58 +88,59 @@ onUnmounted(()=>{disposed=true;clearTimeout(timer)})
 
 <template>
  <div class="research strategy">
-  <header class="lab-heading">
-   <h1>独立盲测</h1>
+  <header v-if="!showGuide" class="lab-heading">
+   <div><h1>独立盲测</h1><p v-if="!plan">固定原稿和改写稿，用未参与改写的问题检验效果。</p></div>
    <div v-if="spec" class="labtabs" role="group" aria-label="实验功能">
-     <button v-for="tab in tabs" :key="tab" :aria-pressed="panel===tab" @click="panel=tab">{{tab}}</button>
+     <UiAction v-for="tab in tabs" :key="tab" :aria-pressed="panel===tab" @click="panel=tab">{{tab}}</UiAction>
    </div>
    <div class="choose-study">
-    <select v-if="home?.studies.length" class="select study-select" aria-label="选择改写实验" v-model="selected" @change="change" :disabled="locked">
-     <option v-for="s in home.studies" :key="s.id" :value="s.id">改写 #{{s.id}} · {{s.vehicle}} · {{s.question}}</option>
-   </select>
-    <button class="icon-button" @click="error='';sync()" aria-label="刷新" title="刷新"><Icon name="refresh"/></button>
+    <WorkSelect searchable v-if="home?.studies.length" class="study-select" aria-label="选择改写实验" v-model="selected" @change="change" :disabled="locked">
+     <WorkOption v-for="s in home.studies" :key="s.id" :value="s.id" :label="s.id+' '+s.vehicle+' '+s.question">改写 #{{s.id}} · {{s.vehicle}} · {{s.question}}</WorkOption>
+   </WorkSelect>
+    <UiAction class="button" @click="error='';sync()"><Icon name="refresh"/>刷新</UiAction>
    </div>
   </header>
   <div v-if="error" class="notice warn" role="alert">{{error}}</div>
   <section v-if="!home && !error" class="paper">正在读取实验记录…</section>
-  <section v-else-if="home && !plan" class="paper setup">
+  <ExperimentGuide v-else-if="showGuide"
+    title="独立盲测需要一篇改写稿" hint="固定原稿和改写稿，用未参与改写的新问题检验效果。"
+    to="/rewrite" action="前往循证改写" :refresh="sync" :checks="requirements"
+    flow="独立盲测流程" :steps="['完成循证改写','选定并冻结资料','用新问题盲测','比较两版结果']"
+    :empty-history="!trials.length ? '暂无独立盲测记录' : undefined" history-hint="开始盲测后，可在这里核对原稿与改写稿的实验结果。"/>
+  <section v-else-if="home && !plan && selected" class="paper setup">
     <h3><Icon name="lock"/>准备新一轮实验</h3>
-    <template v-if="selected">
-      <p>Agent 根据历史探索结果选稿，校验网页摘录、原文出处与品牌归属，冻结基线、候选、对照题和检索数量。准备阶段不产生模型费用。</p>
-      <button v-if="canOperate()" class="button primary" :disabled="locked" @click="post('prepare','?brandId='+brandId+'&studyId='+selected)">Agent 选稿并冻结知识库</button>
-      <small v-else>请使用运营账号准备版本。</small>
-    </template>
-    <p v-else>此工作台暂无已完成的改写实验。请先完成<RouterLink to="/rewrite">循证改写</RouterLink>。</p>
+    <p>Agent 根据历史探索结果选稿，校验网页摘录、原文出处与品牌归属，冻结基线、候选、对照题和检索数量。准备阶段不产生模型费用。</p>
+    <UiAction v-if="canOperate()" class="button primary" :disabled="locked" @click="post('prepare','?brandId='+brandId+'&studyId='+selected)">Agent 选稿并冻结知识库</UiAction>
+    <small v-else>请使用运营账号准备版本。</small>
   </section>
   <template v-if="spec">
     <div v-if="plan.state==='ROLLED_BACK'" class="paper lineup">
       <span>此版本已回退。复测不会自动恢复试用，可让 Agent 复盘后重建知识库。</span>
-      <button v-if="canOperate()" class="button primary" @click="refine" :disabled="locked"><Icon name="rollback"/>Agent 复盘并重建知识</button>
+      <UiAction v-if="canOperate()" class="button primary" @click="refine" :disabled="locked"><Icon name="rollback"/>Agent 复盘并重建知识</UiAction>
     </div>
     <template v-if="panel==='现场实验'">
       <div class="experiment-input" v-if="canOperate()">
         <section class="paper prompt-box">
           <div class="lineup">
             <h3>输入对照问题</h3>
-            <button class="inline-utility" :disabled="locked" @click="question=spec.main"><Icon name="history" :size="14"/>填入原题复核</button>
+            <UiAction class="inline-utility" :disabled="locked" @click="question=spec.main"><Icon name="history" :size="14"/>填入原题复核</UiAction>
           </div>
           <div class="query-wrap">
-            <textarea class="input query" maxlength="500" rows="2" aria-label="现场问题" v-model="question" :disabled="locked" placeholder="输入新的选购需求，可写预算、用途和关注点。盲测请避免点名目标品牌。"></textarea>
-            <small>{{question.length}} / 500</small>
+            <UiField multiline class="query" maxlength="500" rows="2" aria-label="现场问题" v-model="question" :disabled="locked" placeholder="输入新的选购需求，可写预算、用途和关注点。盲测请避免点名目标品牌。"></UiField>
           </div>
           <div class="lineup run-controls">
-            <details>
-              <summary>最多 3 次 DeepSeek 调用 · 盲测规则</summary>
+            <UiFold>
+              <template #title>最多 3 次 DeepSeek 调用 · 盲测规则</template>
               <p>对比含事实复核，材料相同时仅生成一次。独立新题可触发本机知识试用或回退，内容不会对外发布。</p>
               <p>先算检索再测同一题会记为复核。判重包括题库、自主优化题、改稿题、历史实验、近似文字和品牌词。新实测也检查 BGE 语义相似度，达到 0.95 按复核处理。近义改写仍有漏判可能。</p>
-            </details>
+            </UiFold>
             <div class="tags">
-              <button class="button" :disabled="locked || question.trim().length<4" @click="start(false)">只算检索</button>
-              <button class="button primary" :disabled="locked || question.trim().length<4" @click="start(true)"><Icon name="play"/>{{running?'正在运行…':'开始真实对比'}}</button>
+              <UiAction class="button" :disabled="locked || question.trim().length<4" @click="start(false)">只算检索</UiAction>
+              <UiAction class="button primary" :disabled="locked || question.trim().length<4" @click="start(true)"><Icon name="play"/>{{running?'正在运行…':'开始真实对比'}}</UiAction>
             </div>
           </div>
         </section>
-        <button class="snapshot" @click="panel='知识版本'" aria-label="查看当前知识版本">
+        <UiAction class="snapshot" @click="panel='知识版本'" aria-label="查看当前知识版本">
           <span class="snap-id"><Icon name="database"/>Agent 选定的知识版本 R{{home.archives.length+1}}<Icon name="chevron" :size="15"/></span>
           <strong>{{spec.vehicle}} · V{{spec.version}}</strong>
           <span class="state" :class="{paused:plan.state!=='ACTIVE'}">{{states[plan.state]}}</span>
@@ -139,50 +149,50 @@ onUnmounted(()=>{disposed=true;clearTimeout(timer)})
             <span><b>{{spec.facts.length}}</b>证据条目</span>
             <span><b>Top {{spec.k}}</b>检索范围</span>
           </span>
-        </button>
+        </UiAction>
       </div>
       <div v-if="archive" class="muted-text">当前查看归档版本 R{{home.archives.length-home.archives.indexOf(archive)}} · {{archive.digest.slice(0,12)}}，未计入当前版本。</div>
       <StrategyResult v-if="current" :key="current.id" :run="current" :plan="measured" :action="actions[current.action]">
-        <select class="input recent" aria-label="打开历史实验" v-model="focus">
-          <option v-for="r in trials" :key="r.id" :value="r.id">实验 #{{r.id}} · {{r.status}}</option>
-        </select>
+        <WorkSelect class="field-select recent" aria-label="打开历史实验" v-model="focus">
+          <WorkOption v-for="r in trials" :key="r.id" :value="r.id">实验 #{{r.id}} · {{r.status}}</WorkOption>
+        </WorkSelect>
       </StrategyResult>
       <section v-else class="paper"><h3>已冻结，等待新题</h3><ol class="steps"><li v-for="t in spec.trace" :key="t">{{t}}</li></ol></section>
     </template>
     <section v-else-if="panel==='知识版本'" class="paper">
      <div class="lineup"><h3><Icon name="database"/>知识库 R{{home.archives.length+1}}　/　Agent 选中 V{{spec.version}} · {{states[plan.state]}}</h3>
-      <button v-if="canOperate() && plan.state==='ACTIVE'" class="button" :disabled="locked" @click="rollback"><Icon name="rollback"/>撤销试用</button>
+      <UiAction v-if="canOperate() && plan.state==='ACTIVE'" class="button" :disabled="locked" @click="rollback"><Icon name="rollback"/>撤销试用</UiAction>
      </div>
-     <button class="inline-utility" @click="router.push('/rewrite?study='+selected)">查看改写 #{{selected}} 的选稿依据 <Icon name="arrow"/></button>
+     <UiAction class="inline-utility" @click="router.push('/rewrite?study='+selected)">查看改写 #{{selected}} 的选稿依据 <Icon name="arrow"/></UiAction>
      <ol class="steps"><li v-for="t in spec.trace" :key="t">{{t}}</li></ol>
      <div class="notice">冻结于 {{displayTime(plan.createdAt)}}　{{plan.reason||'仅在新题产生有证据的增益并通过复核后，才写入本地产品资料库。'}}<br>
      <small>SHA-256　{{plan.digest}}</small></div>
      <div class="vs">
        <div v-for="(v,i) in [spec.baseline,spec.candidate]" :key="i" class="tinted" :class="{candidate:i}">
          <b>{{i?'候选 · V'+spec.version:'基线 · 原稿'}}</b><p>{{i?spec.candidateTitle:spec.baselineTitle}}</p>
-         <details><summary>查看检索片段</summary><p v-for="(s,j) in v.filter(s=>s.kind==='LOCAL')" :key="j" class="answer">{{s.text}}</p></details>
+         <UiFold><template #title>查看检索片段</template><p v-for="(s,j) in v.filter(s=>s.kind==='LOCAL')" :key="j" class="answer">{{s.text}}</p></UiFold>
        </div>
      </div>
-     <details v-for="a in home.archives" :key="a.id">
-      <summary>已归档 {{a.digest.slice(0,12)}} · {{displayTime(a.retiredAt)}} · {{a.reason}}</summary>
+     <UiFold v-for="a in home.archives" :key="a.id">
+      <template #title>已归档 {{a.digest.slice(0,12)}} · {{displayTime(a.retiredAt)}} · {{a.reason}}</template>
       <p v-for="t in JSON.parse(a.snapshot).trace" :key="t">{{t}}</p>
       <p v-for="f in JSON.parse(a.snapshot).facts" :key="f.id">{{f.id}}　{{f.title}}　{{f.excerpt}}</p>
-     </details>
+     </UiFold>
      <h4>探索阶段的决策依据</h4>
      <div class="tags"><span v-for="v in spec.choices" :key="v.version" class="flag" :class="{active:v.version===spec.version}">V{{v.version}} · {{v.reason}} · {{v.evidence}} 份证据</span></div>
      <p>未匹配原文标签的需求　{{spec.unknown.join('、') || '无'}}。缺少事实时应保留未知。</p>
-     <details><summary>固定对照与生成指令</summary><p>{{spec.control}}</p><p class="answer">{{spec.instruction}}</p></details>
+     <UiFold><template #title>固定对照与生成指令</template><p>{{spec.control}}</p><p class="answer">{{spec.instruction}}</p></UiFold>
      <h3 class="subheading"><Icon name="book"/>证据原文 · {{spec.facts.length}} 条</h3>
-     <details v-for="f in spec.facts" :key="f.id">
-       <summary>{{f.id}}　{{f.title}}　·　{{f.publisher}}</summary>
+     <UiFold v-for="f in spec.facts" :key="f.id">
+       <template #title>{{f.id}}　{{f.title}}　·　{{f.publisher}}</template>
        <p>{{f.excerpt}}</p><a :href="f.url" target="_blank" rel="noopener noreferrer">{{f.publisher}} · {{f.date}} ↗</a>
        <p class="muted-text">{{displayTime(f.fetchedAt)}}　·　来源 SHA-256　{{f.sha256}}</p>
-     </details>
+     </UiFold>
     </section>
     <StrategyReplay v-else-if="panel==='信源回测'" :plan="spec"/>
     <section v-else class="paper">
       <div class="lineup"><h3><Icon name="history"/>实验记录 · {{trials.length}} 条</h3>
-      <button class="button" @click="router.push('/rewrite?study='+selected)">查看历史受控回答</button></div>
+      <UiAction class="button" @click="router.push('/rewrite?study='+selected)">查看历史受控回答</UiAction></div>
       <p>当前知识库 R{{home.archives.length + 1}} · {{valid.length}} 道有效独立新题</p>
       <div class="lab-metrics" v-if="valid.length">
         <div v-for="[key,title] in [['vehicle',spec.vehicle+' 提及'],['rank','明确列位'],['cited','目标页引用']]" :key="key">
@@ -190,10 +200,10 @@ onUnmounted(()=>{disposed=true;clearTimeout(timer)})
         </div>
       </div>
       <p class="muted-text">包含未提升和回退的有效独立新题。排除复核、只算检索和失败记录。结果仅限本机受控语料。提及包括讨论、否定与列举，不等同于正面推荐。</p>
-      <button class="historyrow" v-for="r in trials" :key="r.id" @click="show(r)">
+      <UiAction class="historyrow" v-for="r in trials" :key="r.id" @click="show(r)">
        <span><b>#{{r.id}}　{{r.question || '人工撤回'}}</b><br><small>{{displayTime(r.startedAt)}}　{{r.model}}　{{r.digest===plan.digest?'当前版本':'已归档 '+r.digest.slice(0,8)}}　{{r.independent?'独立新题':r.eligibility}}　{{r.calls}} 次请求</small></span>
        <span class="flag" :class="{active:['ACTIVATE','KEEP'].includes(r.action),declined:['ROLLBACK','REJECT','ERROR'].includes(r.action)}">{{actions[r.action]||r.status}}</span><Icon name="chevron"/>
-      </button>
+      </UiAction>
     </section>
   </template>
  </div>

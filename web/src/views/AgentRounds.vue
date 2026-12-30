@@ -37,11 +37,11 @@ const recent = computed(() => rows.value.slice(0,12).reverse())
     </div>
     <div v-if="!current" class="track-wrap">
       <div class="outcome-track" aria-label="最近轮次，点击查看原始回答">
-        <button v-for="r in recent" :key="r.id" :class="r.action" :disabled="busy"
+        <UiAction v-for="r in recent" :key="r.id" :class="r.action" :disabled="busy"
             :aria-label="'回放第 '+r.roundNo+' 轮，'+outcomes[r.action]"
             :title="outcomes[r.action]+' · '+r.question" @click="$emit('open',r.id)">
           <span>{{r.roundNo}}</span><Icon :name="symbols[r.action]"/>
-        </button>
+        </UiAction>
       </div>
       <div class="track-legend">
         <span><Icon name="check"/>保留</span><span><Icon name="minus"/>无增益</span><span><Icon name="rollback"/>回退</span>
@@ -55,7 +55,7 @@ const recent = computed(() => rows.value.slice(0,12).reverse())
     </div>
     <p class="scope">明确列位 {{count('brandRankBefore')}} → {{count('brandRankAfter')}}　·　草案保留 {{rows.filter(r=>r.action==='ACCEPT').length}} 轮，回退 {{rows.filter(r=>r.action==='REVERT').length}} 轮。排除或对比也可能计为提及。</p>
     <template v-if="groups.length>1">
-      <table class="round-groups" aria-label="按检索方式分组对照">
+      <UiTable class="round-groups" aria-label="按检索方式分组对照">
         <thead><tr><th>检索方式</th><th>品牌提及</th><th>品牌 MRR</th><th>{{vehicle}} 提及</th><th>实验保留</th></tr></thead>
         <tbody>
           <tr v-for="{label,items} in groups" :key="label">
@@ -66,11 +66,11 @@ const recent = computed(() => rows.value.slice(0,12).reverse())
             <td data-label="实验保留">{{items.filter(r=>r.action==='ACCEPT').length}} 次</td>
           </tr>
         </tbody>
-      </table>
+      </UiTable>
       <p class="scope">两组样本不同，不能跨组推断效果。编号位次不代表推荐，实验保留只计通过复核并获采纳的草案。</p>
     </template>
-    <details>
-      <summary>逐轮查看问题、策略和位次</summary>
+    <UiFold>
+      <template #title>逐轮查看问题、策略和位次</template>
       <p class="scope">提及按回答计数，品牌依据实验冻结时的名称和别名统计。MRR 是编号位次倒数的平均值，未列位计 0。提及可能来自对比或排除。各轮问题和草案可能不同，汇总只描述这些样本。</p>
       <div v-for="r in rows" :key="r.id" class="round-row" :class="{current:current?.id===r.id}">
         <b>第 {{r.roundNo}} 轮</b>
@@ -83,10 +83,10 @@ const recent = computed(() => rows.value.slice(0,12).reverse())
           <small>产品　{{rank(r.before,r.beforeRank)}} → {{rank(r.after,r.afterRank)}}</small>
         </div>
         <span v-if="current?.id===r.id" class="primary-text">本轮</span>
-        <button v-else class="plain" type="button" :aria-label="'查看第 '+r.roundNo+' 轮结果'" :disabled="busy" @click="$emit('open',r.id)">
+        <UiAction v-else class="plain" type="button" :aria-label="'查看第 '+r.roundNo+' 轮结果'" :disabled="busy" @click="$emit('open',r.id)">
           查看<Icon name="chevron"/>
-        </button>
+        </UiAction>
       </div>
-    </details>
+    </UiFold>
   </section>
 </template>

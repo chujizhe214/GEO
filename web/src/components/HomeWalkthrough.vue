@@ -19,6 +19,7 @@ const stage = ref(null)
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const reduced = ref(motion.matches)
 const paused = ref(false)
+const manualStep = ref(false)
 const inView = ref(false)
 const hidden = ref(document.hidden)
 const playing = computed(() => !paused.value && !reduced.value && inView.value && !hidden.value)
@@ -44,8 +45,13 @@ function rank(mentioned, position) {
 
 function select(i, focus = false) {
   paused.value = true
+  manualStep.value = true
   active.value = (i + steps.length) % steps.length
   if (focus) tabs.value[active.value]?.focus({ preventScroll:true })
+}
+function togglePlayback() {
+  manualStep.value = false
+  paused.value = !paused.value
 }
 function visibility() { hidden.value = document.hidden }
 function preference() { reduced.value = motion.matches }
@@ -74,16 +80,16 @@ onUnmounted(() => {
 
 <template>
   <div ref="stage" class="walkthrough">
-    <div class="step-tabs" role="tablist" aria-label="Agent 工作步骤" @focusin="paused=true"
+    <div class="step-tabs" role="tablist" aria-label="Agent 工作步骤" :style="{'--step':active, '--steps':steps.length}" @focusin="paused=true"
          @keydown.left.prevent="select(active-1,true)" @keydown.right.prevent="select(active+1,true)"
          @keydown.home.prevent="select(0,true)" @keydown.end.prevent="select(steps.length-1,true)">
       <button v-for="(step,i) in steps" :key="step.name" :ref="el=>tabs[i]=el" type="button"
               role="tab" :id="'step-'+i" :aria-controls="'example-'+i" :aria-selected="active===i"
               :tabindex="active===i ? 0 : -1" @click="select(i)">
-        <Icon :name="step.icon"/><span aria-hidden="true">0{{ i+1 }}</span>
+        <Icon :name="step.icon"/>
         <b>{{ step.name }}</b>
-        <i v-if="active===i" aria-hidden="true" :class="{auto: !reduced && !paused, playing}"
-           @animationend="!reduced && !paused && (active = (i+1) % steps.length)"></i>
+        <i v-if="active===i" aria-hidden="true" :class="{auto: !reduced && !manualStep, playing}"
+           @animationend="playing && (active = (i+1) % steps.length)"></i>
       </button>
     </div>
     <div class="display-case">
@@ -93,7 +99,7 @@ onUnmounted(() => {
           <b v-else>自主优化流程</b>
           <RouterLink v-if="round" :to="{name:'autopilot',query:{run:round.id}}">原始记录 <Icon name="diagonal"/></RouterLink>
           <RouterLink v-else to="/autopilot">准备实验 <Icon name="arrow"/></RouterLink>
-          <button v-if="!reduced" class="playback" type="button" :aria-label="paused?'继续播放步骤':'暂停播放步骤'" @click="paused=!paused">
+          <button v-if="!reduced" class="playback" type="button" :aria-label="paused?'继续播放步骤':'暂停播放步骤'" @click="togglePlayback">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path :d="paused ? 'M6 4 16 10 6 16Z' : 'M5 4h3v12H5zM12 4h3v12h-3z'"/></svg>
           </button>
         </div>
@@ -102,7 +108,7 @@ onUnmounted(() => {
                :aria-labelledby="'step-'+i" :aria-hidden="active!==i" :inert="active!==i"
                class="slide" :class="{current:active===i}">
             <div class="step-copy">
-              <span><Icon :name="step.icon"/> {{ step.name }}</span>
+              <span class="index" aria-hidden="true">0{{ i+1 }} <span>/</span> 0{{ steps.length }}</span>
               <h3>{{ step.title }}</h3>
               <p>{{ i===2 && draft?.explanation ? draft.explanation : step.text }}</p>
             </div>
@@ -147,7 +153,7 @@ onUnmounted(() => {
               </template>
               <p v-else-if="unavailable">暂时无法读取实验细节，请打开原始记录重试。</p>
               <p v-else-if="round && !snapshot">正在读取实验记录…</p>
-              <p v-else>{{step.hint}}</p>
+              <p v-else class="hint"><Icon :name="step.icon"/>{{step.hint}}</p>
             </div>
           </div>
         </div>
@@ -157,55 +163,76 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.walkthrough{margin-top:clamp(1.8rem,4.4vh,2.8rem)}
-.step-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(.6rem,1.9vw,1.8rem)}
-.step-tabs button{
-  position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:.82rem;
-  text-align:left;color:var(--muted);background:transparent;border:none;border-bottom:2px solid var(--border);padding:.5rem .15rem 1.1rem
+.walkthrough{margin-top:clamp(1.8rem,4.4vh,2.8rem);color:var(--ink);--ease-out:cubic-bezier(.22,.76,.21,1)}
+.walkthrough button{cursor:pointer}
+.step-tabs{
+  --rim:6px;
+  position:relative;display:grid;grid-template-columns:repeat(var(--steps),minmax(0,1fr));
+  margin-inline:auto;max-width:56rem;padding:var(--rim);border-radius:var(--pill);
+  background:color-mix(in srgb,var(--glass-subtle),var(--bg-grouped) 42%);
+  border:1px solid var(--glass-stroke);box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)
 }
-.step-tabs .icon{width:1.6rem;height:1.6rem}
-.step-tabs span{font:500 .88rem var(--numbers);letter-spacing:.03em}
-.step-tabs b{grid-column:1/-1;font-size:clamp(1rem,1.45vw,1.28rem);font-weight:600;letter-spacing:-.02em}
-.step-tabs button:hover{color:var(--ink)}
-.step-tabs button[aria-selected=true]{color:var(--primary);border-color:color-mix(in srgb,var(--accent-graphic) 25%,transparent)}
-.step-tabs i{position:absolute;inset:auto 0 -2px;height:3px;border-radius:var(--pill);background:var(--accent-graphic);transform-origin:left}
+.step-tabs::before{
+  content:"";position:absolute;pointer-events:none;inset:var(--rim) auto var(--rim) var(--rim);
+  width:calc((100% - 2 * var(--rim)) / var(--steps));transform:translateX(calc(var(--step) * 100%));
+  border-radius:inherit;border:1px solid var(--glass-stroke);box-sizing:border-box;
+  background:var(--glass-hover);box-shadow:var(--glass-highlight),0 3px 9px #00000010
+}
+.step-tabs button{
+  position:relative;display:flex;align-items:center;justify-content:center;gap:.64rem;
+  min-width:0;min-height:50px;padding:.75rem .1rem;border-radius:inherit;
+  color:var(--muted);background:transparent;border:0
+}
+.step-tabs .icon{width:1.25rem;height:1.25rem}
+.step-tabs b{font-size:1rem;font-weight:500;white-space:nowrap}
+.step-tabs button[aria-selected=true]{color:var(--ink)}
+.step-tabs button[aria-selected=true] b{font-weight:650}
+.step-tabs i{position:absolute;inset:auto 24% 5px;height:2px;border-radius:var(--pill);background:currentColor;transform-origin:left}
 .step-tabs .auto{animation:advance 8s linear both;animation-play-state:paused}
 .step-tabs .playing{animation-play-state:running}
 @keyframes advance{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
-.display-case{
-  margin-top:1.45rem;padding:clamp(1.25rem,4vh,3.25rem);border-radius:2rem;
-  background:radial-gradient(ellipse at 10% 10%,#e3f6ff,transparent 66%),linear-gradient(122deg,#b8d6ff 3%,#cedfff 50%,#e5ddff 86%,#ffe9ef)
+.display-case{margin-top:1.5rem}
+.screen{
+  --inset:clamp(1.5rem,3.25vw,3rem);
+  background:var(--glass-panel);border-radius:1.65rem;box-shadow:var(--glass-shadow);
+  border:1px solid var(--glass-stroke);overflow-wrap:anywhere;
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)
 }
-@media(prefers-color-scheme:dark){
-  .display-case{background:radial-gradient(ellipse at 12% 15%,#24486b,transparent 70%),linear-gradient(120deg,#172b51,#2a3668 55%,#413058)}
-}
-.screen{background:var(--surface);border-radius:1.25rem;box-shadow:0 16px 44px -20px #152d7c45,0 2px 5px #182e6408;overflow-wrap:anywhere}
-.screen-head,.screen-head a,.subhead,.verdict,.step-copy span,.source-list>div,.candidate{display:flex;align-items:center;gap:.5rem}
-.screen-head{padding:.4rem 1.3rem .4rem 1.9rem;border-bottom:1px solid var(--line);font-size:.9rem;gap:1rem}
-.screen-head b{font-weight:550}
-.screen-head a{margin-left:auto;white-space:nowrap;color:var(--primary);text-decoration:none;min-height:44px}
-.screen-head a:hover{text-decoration:underline}
+.screen-head,.screen-head a,.subhead,.verdict,.index,.source-list>div,.candidate{display:flex;align-items:center;gap:.5rem}
+.screen-head{padding:.55rem calc(var(--inset) - 8px) .55rem var(--inset);border-bottom:1px solid var(--line);font-size:.9rem;gap:1rem}
+.screen-head b{font-weight:600}
+.screen-head a{margin-left:auto;flex:none;white-space:nowrap;color:var(--primary);text-decoration:none;min-height:44px}
+.screen-head a:hover{text-decoration:underline;text-underline-offset:4px}
 .screen-head .icon{width:1rem;height:1rem}
 .playback{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:transparent;border:0;color:var(--ink);flex:none}
-.playback svg{width:2rem;height:2rem;border-radius:50%;padding:.44rem;background:var(--surface-soft);fill:currentColor}
-.playback:hover svg{background:var(--primary-soft);color:var(--primary)}
+.playback svg{width:2rem;height:2rem;border-radius:50%;padding:.44rem;background:var(--glass-control);fill:currentColor;box-shadow:var(--glass-highlight),0 2px 7px #0000000c}
+.playback:hover svg{background:var(--bg-grouped)}
 /* Stack the five panels so switching steps keeps the surrounding page still. */
-.slides{display:grid;padding:clamp(1.45rem,3.75vh,3rem) clamp(1.5rem,3.25vw,3rem)}
+.slides{display:grid;padding:clamp(1.75rem,4vh,3rem) var(--inset)}
 .slide{grid-area:1/1;display:grid;grid-template-columns:minmax(0, .9fr) minmax(0, 1.1fr);align-items:center;gap:7%;min-width:0;visibility:hidden;opacity:0}
 .slide.current{visibility:visible;opacity:1}
 .step-copy p{font-size:1rem}
-.step-copy span,.subhead,.verdict{font-size:.92rem;color:var(--primary);font-weight:580}
+.index{font:600 .88rem var(--mono);letter-spacing:.02em;color:var(--muted)}
+.index span{font-weight:400;color:var(--subtle)}
+.subhead,.verdict{font-size:.92rem;color:var(--primary);font-weight:580}
 .step-copy h3{font-size:clamp(1.45rem,2.2vw,2.05rem);line-height:1.28;letter-spacing:-.04em;margin:.9rem 0}
 p{margin:0;line-height:1.75;color:var(--muted);text-wrap:pretty}
-.evidence{padding:clamp(1.1rem,1.9vw,1.65rem);border-radius:1.1rem;background:var(--bg-grouped);font-size:.92rem;line-height:1.65;min-width:0}
+.evidence{
+  padding:clamp(1.1rem,1.9vw,1.65rem);border-radius:1.1rem;min-width:0;
+  border:1px solid var(--glass-stroke);font-size:.92rem;line-height:1.65;
+  background:color-mix(in srgb,var(--glass-subtle),var(--bg-grouped) 55%);box-shadow:var(--glass-highlight)
+}
 .evidence p{font-size:.91rem;color:var(--ink)}
+.hint{display:flex;align-items:center;gap:1rem}
+.hint .icon{width:2.6rem;height:2.6rem;background:var(--glass-control);box-shadow:var(--glass-highlight),0 3px 8px #0000000b;border-radius:.85rem;padding:.58rem}
 .evidence small{display:block;font-size:.82rem;line-height:1.65;color:var(--muted);margin-top:.85rem}
 .evidence .clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .evidence .question,.evidence .quote{-webkit-line-clamp:4}
 .subhead,.verdict{margin-bottom:.85rem;flex-wrap:wrap}
 .source-list{display:grid;gap:.55rem}
-.source-list>div{background:var(--surface);border:1px solid var(--line);border-radius:.72rem;padding:.72rem 1rem;gap:.7rem}
+.source-list>div{background:var(--glass-control);box-shadow:var(--glass-highlight);border-radius:.72rem;padding:.72rem 1rem;gap:.7rem}
 .source-list .icon{color:var(--primary)}
 .source-list b,.candidate b{margin-left:auto;font:620 1.08rem var(--numbers)}
 .candidate{font-size:.84rem;border-top:1px solid var(--line);margin-top:.55rem;padding-top:.55rem;justify-content:space-between}
@@ -224,31 +251,41 @@ td:last-child{color:var(--primary);font-weight:600}
   .step-tabs .auto{animation:none}
 }
 @media(prefers-reduced-motion:no-preference){
-  .current .step-copy,.current .evidence{animation:appear .42s cubic-bezier(.2,.65,.32,1) both}
-  .current .evidence{animation-delay:.06s}
-  @keyframes appear{from{opacity:0;transform:translateY(8px)}}
+  .step-tabs::before{transition:transform .38s var(--ease-out)}
+  .step-tabs button{transition:color .2s,background-color .2s}
+  .step-tabs .icon,.playback svg,.screen-head .icon{transition:transform .27s var(--ease-out),background-color .2s}
+  .step-tabs button:active .icon,.playback:active svg{transform:scale(.93)}
+  .step-tabs button[aria-selected=true] .icon{animation:settle .38s var(--ease-out)}
+  .current .step-copy>*,.current .evidence{animation:appear .4s var(--ease-out) backwards}
+  .current .step-copy h3{animation-delay:.03s}
+  .current .step-copy p{animation-delay:.06s}
+  .current .evidence{animation-delay:.09s}
+  @keyframes settle{0%{transform:scale(.92)}50%{transform:scale(1.07)}100%{transform:scale(1)}}
+  @keyframes appear{from{opacity:0;transform:translateY(9px)}}
+}
+@media(hover:hover){
+  .step-tabs button[aria-selected=false]:hover{color:var(--ink);background:var(--glass-subtle)}
+  .screen-head a:hover .icon{transform:translateX(2px)}
 }
 @media(min-width:833px) and (max-height:850px){
   .walkthrough{margin-top:1.4rem}
-  .step-tabs button{padding-bottom:.82rem;gap:.52rem}
-  .display-case{margin-top:1.15rem;padding:1.5rem 2.25rem}
+  .display-case{margin-top:1.15rem}
   .slides{padding-block:1.35rem}
   .evidence{padding:1.25rem}
 }
 @container work (max-width:52rem){
   .slide{grid-template-columns:1fr;gap:1.1rem;align-content:start;align-items:start}
-  .step-copy span{display:none}
+  .index{display:none}
   .step-copy h3{margin:0 0 .48rem}
   .step-copy p{font-size:.93rem}
-  .step-tabs button{justify-items:center;grid-template-columns:1fr;gap:.58rem;text-align:center;padding:.3rem 0 .85rem}
-  .step-tabs span{display:none}
-  .step-tabs b{font-size:clamp(.8rem,3.1cqw,1rem)}
-  .step-tabs .icon{width:1.35rem;height:1.35rem}
+  .step-tabs{border-radius:1.45rem;--rim:4px}
+  .step-tabs button{flex-direction:column;gap:.3rem;text-align:center;padding:.62rem 0 .78rem}
+  .step-tabs b{font-size:clamp(.8rem,3.1cqw,.97rem)}
+  .step-tabs .icon{width:1.25rem;height:1.25rem}
 }
 @container work (max-width:36rem){
-  .step-tabs{gap:.3rem}
-  .display-case{padding:.62rem;border-radius:1.4rem;margin-top:1.05rem}
-  .screen{border-radius:.92rem}
+  .display-case{margin-top:1rem}
+  .screen{border-radius:1.25rem}
   .screen-head{padding:.28rem .45rem .28rem 1rem;font-size:.79rem;gap:.36rem}
   .screen-head a{gap:.1rem}
   .slides{padding:1.1rem .96rem}
@@ -257,9 +294,11 @@ td:last-child{color:var(--primary);font-weight:600}
   .evidence p,.step-copy p,.subhead{font-size:.86rem}
   .candidate,.evidence small,table{font-size:.78rem}
   .source-list>div{padding:.7rem .8rem}
+  .hint{gap:.75rem}
+  .hint .icon{width:2rem;height:2rem;padding:.38rem;border-radius:.65rem}
 }
 @container work (max-width:23rem){
-  .step-tabs b{font-size:.74rem}
+  .step-tabs b{font-size:.73rem}
   .screen-head .icon{display:none}
   .slides{padding:1rem .72rem}
   .evidence{padding:.72rem}

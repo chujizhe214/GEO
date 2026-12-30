@@ -1,11 +1,13 @@
 <script setup>
-import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { createLensRenderer } from '@/lib/lens'
+import { followSystem } from '@/lib/workspaceTheme'
 import poster from '@/assets/lens.png'
 
-const props = defineProps({ dark: Boolean })
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const scheme = window.matchMedia('(prefers-color-scheme: dark)')
+const prefersDark = ref(scheme.matches)
+const night = computed(() => followSystem.value && prefersDark.value)
 const canvas = ref(null)
 const ready = ref(false)
 const fallback = ref(motion.matches)
@@ -47,12 +49,13 @@ function animate(now) {
     proximity += (Number(hovered) - proximity) * ease
     x += (targetX - x) * ease
     y += (targetY - y) * ease
-    renderer.render(elapsed, x, y, props.dark || scheme.matches, proximity)
+    renderer.render(elapsed, x, y, night.value, proximity)
   }
   frame = requestAnimationFrame(animate)
 }
 
 function sync() {
+  prefersDark.value = scheme.matches
   cancelAnimationFrame(frame)
   lastFrame = null
   if (motion.matches || lost) {
@@ -77,7 +80,7 @@ function sync() {
     fallback.value = true
     return
   }
-  renderer.render(elapsed, x, y, props.dark || scheme.matches, proximity)
+  renderer.render(elapsed, x, y, night.value, proximity)
   fallback.value = false
   ready.value = true
   frame = requestAnimationFrame(animate)
@@ -119,7 +122,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <span class="optical-lens" :class="{night:dark}" aria-hidden="true" @pointerenter="follow" @pointermove="follow" @click="ripple" @pointerleave="recenter" @pointercancel="recenter">
+  <span class="optical-lens" :class="{night}" aria-hidden="true" @pointerenter="follow" @pointermove="follow" @click="ripple" @pointerleave="recenter" @pointercancel="recenter">
     <img v-if="fallback" :src="poster" alt="" draggable="false">
     <canvas ref="canvas" aria-hidden="true" :class="{ready}"
             @webglcontextlost="contextLost" @webglcontextrestored="contextRestored"></canvas>
@@ -129,10 +132,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .optical-lens{display:block;position:relative;min-width:0;aspect-ratio:1.11;isolation:isolate}
 canvas,img{position:absolute;inset:0;width:100%;height:100%}
-img{object-fit:cover}
+img{object-fit:cover;filter:grayscale(1) contrast(1.05) brightness(1.02)}
 canvas:not(.ready){visibility:hidden}
-.night img{mix-blend-mode:screen;filter:invert(1) hue-rotate(184deg) saturate(1.3) contrast(1.06)}
-@media(prefers-color-scheme:dark){
-  .optical-lens img{mix-blend-mode:screen;filter:invert(1) hue-rotate(184deg) saturate(1.3) contrast(1.06)}
-}
+/* Blend the static poster into the workspace in reduced motion and WebGL fallback. */
+.optical-lens:has(img){mix-blend-mode:multiply}
+.optical-lens.night:has(img){mix-blend-mode:screen}
+.night img{filter:grayscale(1) invert(1) contrast(1.08) brightness(1.15)}
 </style>

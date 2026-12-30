@@ -1,9 +1,9 @@
 <script setup>
-import Tabs from '@/components/Tabs.vue'
+import RollbackCheck from './RollbackCheck.vue'
 import UiFold from '@/ui-kit/UiFold.vue'
 import AgentMonitoring from './AgentMonitoring.vue'
 import WorkspaceScenarios from '@/components/WorkspaceScenarios.vue'
-import { computed, nextTick, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { state, canOperate } from '@/store'
 import { displayTime } from '@/lib/format'
 import { comparison, draftTools, names, outcomes, stages, toolLabel, useAutopilot } from '@/lib/useAutopilot'
@@ -13,10 +13,19 @@ import AgentReview from './AgentReview.vue'
 import AgentPolicy from './AgentPolicy.vue'
 import AgentRounds from './AgentRounds.vue'
 
-const { home, planId, plan, run, report, busy, working, loading, question, error, parent, panel, active, latest,
+const LineupView = defineAsyncComponent(() => import('./LineupView.vue'))
+const modes = [['single','单题探索'],['learn','多轮学习'],['lineup','多型号选型'],['check','回退检查']]
+const { home, planId, plan, mode, location, selectPlan, run, report, busy, working, loading, question, error, parent, panel, active, latest,
   canVerify, refresh, open, prepareBlind, start, learning, freeze } = useAutopilot()
 const prompt = ref(null)
-const mode = ref('单题探索')
+const checking = ref(false)
+watch(mode, () => { checking.value=false })
+const researchMode = computed(() => mode.value === 'single' || mode.value === 'learn')
+const withdrawn = computed(() => home.value?.retired?.[run.value?.draftHash])
+const passages = computed(() => {
+  const hit = report.value?.result?.after?.hits?.find(h => h.passage.key === report.value.original?.[0]?.key)
+  return report.value?.draft?.facts.filter(f => hit?.passage.text.includes(f.excerpt)) || []
+})
 const feedback = ref(null)
 function showFeedback() {
   if (!feedback.value) return
@@ -24,7 +33,6 @@ function showFeedback() {
   nextTick(() => feedback.value?.$el.scrollIntoView({ block:'nearest' }))
 }
 function newQuestion(){
-  mode.value='单题探索'
   open(0)
 }
 const trial = computed(() => report.value && comparison(run.value, report.value))
@@ -33,9 +41,9 @@ const currentRound = computed(() => learning.value?.rounds.find(r => r.id === ru
 const canContinue = computed(() => canOperate() && run.value?.finishedAt && run.value.parentId &&
   run.value.digest === plan.value?.digest && (learning.value?.readyId || ['ACCEPT','REVERT','KEEP'].includes(run.value.action)))
 const steps = computed(() => {
-  if (isFreeze.value) return {2:'学习与决策',3:'草案对照',4:'冻结结果'}
+  if (isFreeze.value) return {1:'缺口分析',2:'学习与决策',3:'草案对照',4:'冻结结果'}
   if (run.value?.parentId) return report.value?.policy
-    ? {1:'新题检查',2:'冻结决策',3:'冻结草案',4:'验证结果'}
+    ? {1:'缺口与新题',2:'冻结决策',3:'冻结草案',4:'验证结果'}
     : {1:'新题检查',3:'冻结草案',4:'验证结果'}
   return {1:'需求分析',2:'策略决策',3:'知识优化',4:'验证结果'}
 })
@@ -67,7 +75,6 @@ async function beginRoundTest() {
 }
 async function editQuestion() {
   const original = run.value.question
-  mode.value='单题探索'
   await open(0)
   question.value = original
   nextTick(() => prompt.value?.focus())
@@ -85,12 +92,16 @@ function chooseStage(n) {
     </div>
     <div v-if="loading || (!home && !error)" class="paper" role="status">{{loading?'正在读取实验记录…':'正在核对工作台资料…'}}</div>
     <section v-else-if="home && !run" class="ask-panel" aria-label="自主优化工作区">
-      <Tabs v-if="!parent" class="mode-switch" :items="['单题探索','多轮学习']" v-model="mode" label="优化模式"/>
+      <nav class="optimization-modes" v-if="!parent" aria-label="优化模式">
+        <RouterLink v-for="[key,label] in modes" :key="key" :to="location(key)" custom v-slot="{href,navigate}">
+          <a :href="href" :aria-current="mode===key?'page':null" :class="{selected:mode===key}" @click="navigate">{{label}}</a>
+        </RouterLink>
+      </nav>
       <h2 v-else class="blind-title">{{parent.learning?'第 '+parent.roundNo+' 轮 · ':''}}出一道独立新题</h2>
       <div v-if="!plan" class="guide-brief">
         <div>
           <h3>先准备一版可验证的稿件</h3>
-          <p>{{mode==='单题探索' ? '在循证改写中冻结资料，再用同题比较原稿和改写稿。' : '完成循证改写并冻结资料后，就可以学习反馈、冻结草案并用新题验证。'}}</p>
+          <p>{{mode==='single' ? '在循证改写中冻结资料，再用同题比较原稿和改写稿。' : '完成循证改写并冻结资料后，就可以学习反馈、冻结草案并用新题验证。'}}</p>
         </div>
         <RouterLink class="button primary" to="/rewrite">前往循证改写</RouterLink>
       </div>
@@ -100,12 +111,19 @@ function chooseStage(n) {
             <span>冻结草案 #{{parent.id}} · {{plan.vehicle}}</span>
             <UiAction class="plain" @click="open(parent.id)">返回原实验</UiAction>
           </div>
-          <WorkSelect v-else aria-label="资料快照" v-model="planId" :disabled="busy">
-            <WorkOption v-for="p in home.plans" :value="p.id" :key="p.id">资料快照 · {{p.vehicle}} · 改写 #{{p.study}}</WorkOption>
-          </WorkSelect>
+          <template v-else>
+            <label for="auto-source">资料快照</label>
+            <WorkSelect id="auto-source" aria-label="资料快照" :model-value="planId" :disabled="busy || checking" @change="selectPlan">
+              <WorkOption v-for="p in home.plans" :value="p.id" :key="p.id">{{p.vehicle}} · 改写 #{{p.study}}</WorkOption>
+            </WorkSelect>
+          </template>
         </div>
+        <LineupView v-if="!parent && mode==='lineup'" :key="plan.digest" :plan="plan" :brand="state.brand" :ready="learning?.readyId"/>
+        <RollbackCheck v-else-if="!parent && mode==='check'" :key="plan.digest" @checking="checking=$event"
+                       :home="home" :busy="!!busy" :version="plan"/>
+        <template v-else>
         <p v-if="parent" class="lede">已锁定草案 {{parent.draftHash.slice(0,12)}}。请换个需求，不点名目标品牌或产品。Agent 只验证，不会用新题改稿。</p>
-        <div v-if="canOperate()" v-show="parent || mode==='单题探索'" class="auto-prompt">
+        <div v-if="canOperate()" v-show="parent || mode==='single'" class="auto-prompt">
           <UiField class="question-input" multiline ref="prompt" id="auto-question" v-model="question" maxlength="500" rows="6" :disabled="busy"
               aria-label="输入实验问题" aria-describedby="model-usage" placeholder="描述想验证的场景或问题"
               @keydown.ctrl.enter.prevent="ready && !$event.isComposing && start(true)"/>
@@ -117,14 +135,14 @@ function chooseStage(n) {
             </UiAction>
           </div>
         </div>
-        <section v-if="!parent" class="learn-start" v-show="mode==='多轮学习'">
+        <section v-if="!parent" class="learn-start" v-show="mode==='learn'">
           <div class="source-summary">
             <b>多轮学习流程</b>
             <p>先冻结草案，再用新题验证</p>
           </div>
           <div class="session-actions">
             <small>{{learningState}}</small>
-            <UiAction class="button" @click="showFeedback">读取反馈</UiAction>
+            <UiAction class="button" @click="showFeedback">查看缺口与反馈</UiAction>
             <UiAction v-if="learning?.readyId" class="button primary resume" :disabled="busy" @click="open(learning.readyId)">
               查看待验证草案 #{{learning.readyId}}
             </UiAction>
@@ -142,11 +160,12 @@ function chooseStage(n) {
           <span>{{plan.observations}} 条历史回答</span><span>每组取前 {{plan.k}} 条</span>
         </div>
         <p class="scope" v-if="parent">检查历史题、题库和目标名称。与历史问题的语义相似度达到 0.95 时，停止验证。一次验证只代表这道题。</p>
+        </template>
       </template>
     </section>
 
-    <UiFold v-if="home && !parent && !run && !loading" ref="feedback" class="session-section feedback-panel">
-      <template #title>反馈监测</template>
+    <UiFold v-if="home && !parent && !run && !loading && researchMode" ref="feedback" class="session-section feedback-panel">
+      <template #title>缺口分析与反馈监测</template>
       <template v-if="plan">
         <AgentMonitoring :plan="plan"/>
         <div v-if="learning?.rounds.length" class="learning-review">
@@ -171,12 +190,12 @@ function chooseStage(n) {
       </template>
       <WorkspaceScenarios v-else/>
     </UiFold>
-    <component v-if="home && !loading" :is="run || parent ? 'header' : UiFold"
+    <component v-if="home && !loading && (researchMode || run || parent)" :is="run || parent ? 'header' : UiFold"
         :class="run || parent ? 'auto-head' : 'session-section record-panel'">
       <template #title>已验证记录</template>
       <div class="auto-actions">
-        <RouterLink v-if="plan" class="button" :to="{name:'defense',query:{brand:state.brand.name,plan:plan.id,mode:'lineup'}}">多型号选型</RouterLink>
-        <RouterLink class="button" :to="{name:'defense',query:{brand:state.brand.name,plan:plan?.id}}"><Icon name="expand"/>现场答辩</RouterLink>
+        <RouterLink v-if="run && plan" class="button" :to="location('lineup')">多型号选型</RouterLink>
+        <RouterLink v-if="run && plan" class="button" :to="location('check')">回退检查</RouterLink>
         <WorkSelect v-if="home?.history.length" class="run-picker" aria-label="查看优化记录"
                 :model-value="run?.id || 0" :disabled="busy" @change="open(Number($event))">
           <WorkOption :value="0">历史实验 · {{home.history.length}}</WorkOption>
@@ -240,6 +259,8 @@ function chooseStage(n) {
           </div>
         </div>
         <p v-if="!isFreeze && (active!==4 || !trial)" class="run-question">{{run.question}}</p>
+        <p class="scope" v-if="run.parentId && withdrawn && withdrawn!==run.id">记录保留当轮判定。同一草案已在实验 #{{withdrawn}} 撤回，不再参与选稿。</p>
+        <p class="scope" v-if="run.action==='REVERT'">候选草案已撤回。下方保留原始回答，候选的提及和位次不计入确认增益。</p>
         <nav class="steps" aria-label="实验步骤">
           <UiAction v-for="(label,n,i) in steps" :key="n" @click="chooseStage(n)" :aria-pressed="active===Number(n)"
                   :disabled="Number(n)>latest || (Number(n)===3 && !report.draft) || (Number(n)===2 && !report.intent && !report.policy)">
@@ -251,7 +272,8 @@ function chooseStage(n) {
           <UiAction v-if="panel" class="plain" @click="panel=0">跟随进度</UiAction>
         </div>
       </section>
-      <AgentReview v-if="active!==4" :panel="active" :report="report" :run="run" :busy="busy" @open="open"/>
+      <AgentMonitoring v-if="active===1 && run.learning && run.digest===plan?.digest" :plan="plan" :key="plan.digest"/>
+      <AgentReview v-if="active!==4 && !(active===1 && isFreeze)"  :panel="active" :report="report" :run="run" :busy="busy" @open="open"/>
       <section v-else-if="isFreeze && run.action==='FROZEN' && report.policy && report.draft" class="paper audit-steps freeze-summary">
         <AgentPolicy :report="report" :run="run" :preview="true" :busy="busy" @panel="chooseStage" @open="open"/>
       </section>
@@ -268,6 +290,10 @@ function chooseStage(n) {
         <p v-if="report.intent?.gap">资料缺口　{{report.intent.gap}}</p>
         <small>{{displayTime(run.startedAt)}} · {{run.model}} · {{run.calls}} 次请求 · 未改变知识库</small>
       </section>
+      <UiFold v-if="active===4 && passages.length" class="events">
+        <template #title>本题采用的来源摘录 · {{passages.length}} 条</template>
+        <p v-for="f in passages" :key="f.id"><b>{{f.id}}</b>　{{f.excerpt}} <small v-if="report.result.audit?.refs?.includes(f.id)">· 复核涉及</small></p>
+      </UiFold>
       <div v-if="links.length" class="related">
         <b>这份草案的新题记录</b>
         <UiAction class="plain" v-for="item in links" :key="item.id" :disabled="busy" @click="open(item.id)">#{{item.id}} {{outcomes[item.action]||'进行中'}} ↗</UiAction>
@@ -284,3 +310,4 @@ function chooseStage(n) {
 </template>
 <style src="./research.css"></style>
 <style src="./autopilot.css"></style>
+<style src="./selection.css"></style>

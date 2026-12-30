@@ -207,7 +207,7 @@ const showGuide=computed(()=>!loading.value && !error.value && !pages.value.leng
 .setup{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:12px;align-items:end;margin-top:14px}
 label{font-size:13px;color:var(--muted);min-width:0}
 .work-select.field-select{display:block;width:100%;max-width:100%;margin-top:5px;text-overflow:ellipsis}
-.work-select.picker{width:auto;max-width:100%}
+.work-select.picker{width:min(100%,22rem)}
 .headline{font-size:17px;font-weight:600;line-height:1.55;margin:15px 0 4px}
 .review{margin:20px 0 12px;padding-top:16px;border-top:1px solid var(--line)}
 tr.selected td{background:var(--selected)}

@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { hasWorkspace, openBrand, routeAllowed, state } from './store'
-import { requestLogin } from './ui'
+import { requestLogin, toast } from './ui'
 
 import HomeView from './views/HomeView.vue'
 const OverviewView = () => import('./views/OverviewView.vue')
@@ -36,7 +36,9 @@ const router = createRouter({
     { path: '/distribution', name: 'distribution', component: DistributionView },
     { path: '/attribution', name: 'attribution', component: AttributionView },
     { path: '/agent', name: 'agent', component: StudioView },
-    { path: '/defense', name: 'defense', component: () => import('./views/DefenseView.vue') },
+    // Keep existing bookmarks for historical runs and product catalogs working.
+    { path: '/defense', redirect: to => ({ name:'autopilot', query:{ ...to.query,
+      mode:to.query.mode || (to.query.run ? undefined : 'learn') } }) },
     { path: '/autopilot', name: 'autopilot', component: AutopilotView },
     { path: '/strategy', name: 'strategy', component: StrategyView },
     { path: '/bench', name: 'bench', component: BenchView },
@@ -60,12 +62,15 @@ router.beforeEach(async (to, from) => {
     return from.name === 'home' ? false : { name:'home', replace:true }
   }
   if (state.ready && !routeAllowed(to.name)) return { name: 'home' }
-  if (to.name === 'defense' && to.query.brand && to.query.brand !== state.brand?.name) {
+  if (to.name === 'autopilot' && to.query.brand && to.query.brand !== state.brand?.name) {
     const brand = state.brands.find(b => b.name === to.query.brand)
     // Only resolve a link against this account's workspaces. Never substitute another brand on failure.
-    if (brand) {
-      try { await openBrand(brand) } catch { /* DefenseView displays the workspace error */ }
+    if (!brand) {
+      toast('当前账号无法访问链接指定的品牌工作台', 'error')
+      return {name:'home'}
     }
+    try { await openBrand(brand) } catch { return {name:'home'} }
+    if (state.brand?.id !== brand.id) return false
   }
   return true
 })

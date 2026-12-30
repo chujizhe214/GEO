@@ -20,12 +20,12 @@ public record FieldController(FieldService service,WorkspaceAccess access,FieldA
                 .body(article.render(brandId,id));
     }
 
-    @GetMapping(value="/{id}/defense",produces="text/html;charset=UTF-8")
+    @GetMapping(value={"/{id}/report","/{id}/defense"},produces="text/html;charset=UTF-8")
     public org.springframework.http.ResponseEntity<String> defense(@RequestParam Long brandId,@PathVariable Long id,
             @RequestParam(defaultValue="false") boolean download) throws java.io.IOException {
         access.requireBrand(brandId);
         var result=org.springframework.http.ResponseEntity.ok().header("Cache-Control","private, no-store");
-        if (download) result.header("Content-Disposition","attachment; filename=GEO-defense-"+id+".html");
+        if (download) result.header("Content-Disposition","attachment; filename=GEO-report-"+id+".html");
         return result.body(defense.render(brandId,id));
     }
 

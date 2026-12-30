@@ -107,7 +107,13 @@ const rank = n => n ? '第 ' + n + ' 名' : '—'
       </div>
       <div>
         <h3 class="primary-text">实验草案 · {{draft.passages.length}} 个片段</h3>
-        <p class="passage" v-for="(p,i) in draft.passages" :key="i">{{p.text}}</p>
+        <template v-for="(p,i) in draft.passages" :key="i">
+          <UiFold v-if="p.indexText">
+            <template #title>片段 {{i+1}} 的检索文本 · 仅供检索使用</template>
+            <p class="passage">{{p.indexText}}</p>
+          </UiFold>
+          <p class="passage">{{p.text}}</p>
+        </template>
         <UiFold v-for="f in draft.facts" :key="f.id">
           <template #title>{{f.id}}　{{f.publisher}}　{{f.date}}</template>
           <p>{{f.excerpt}}</p><a :href="f.url" target="_blank" rel="noopener noreferrer">原始页面 ↗</a>

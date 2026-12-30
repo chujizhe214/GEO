@@ -65,7 +65,7 @@ public record LineupExperiment(StrategyService strategy,StrategyEvaluator evalua
         catch(Exception e){throw new IllegalStateException("选型记录序列化失败",e);}
     }
     private Draft reference(LineupRecord row,String expected) throws Exception{
-        require(row.referenceId!=null,"请先在单型号答辩中冻结一版对照稿");
+        require(row.referenceId!=null,"请先在多轮学习中冻结一版对照稿");
         var old=agent.get(row.brandId,row.referenceId);
         require(old.planId.equals(row.planId) && old.digest.equals(row.digest) && old.parentId==null
                 && old.learning && "FROZEN".equals(old.action) && old.finishedAt!=null && !"REVERTED".equals(old.stageState),

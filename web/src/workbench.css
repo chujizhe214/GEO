@@ -58,7 +58,7 @@ body[data-workspace-theme]{
   --glass-stroke:var(--border);--glass-raised:var(--surface);--glass-blur:none
  }
 }
-body[data-workspace-theme] :is(.work-frame.desk,.defense){
+body[data-workspace-theme] .work-frame.desk{
  background:
   radial-gradient(ellipse at 24% 5%,var(--glass-light),transparent 58%),
   radial-gradient(ellipse at 93% 12%,var(--glass-shade),transparent 48%),
@@ -81,7 +81,7 @@ body[data-workspace-theme] :is(.work-frame.desk,.defense){
 .dock a,.desk-bar a,.mobile-drawer a{text-decoration:none}
 .dock .brand-picker{flex:none;width:100%;max-width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;margin:0;padding:6px;border-radius:16px;background:var(--glass-control);border:1px solid var(--glass-stroke);color:var(--ink);box-shadow:var(--glass-shadow)}
 .desk-wide .brand-picker{padding:8px}
-.dock .monogram{display:grid;place-items:center;flex:none;background:var(--accent-fill);color:white;font-size:14px;font-weight:600;width:28px;height:28px;border-radius:50%}
+.dock .brand-picker .dock-logo{display:grid;place-items:center;width:30px;height:30px;flex:none;border:1px solid var(--glass-stroke)}
 .dock .brand-picker span{font-size:14px;font-weight:600;line-height:19px;text-align:left;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .dock .brand-picker small{display:block;color:var(--muted);font-size:12px;line-height:17px;font-weight:400}
 .dock .brand-picker:hover,.desk-tools .desk-search:hover{background:var(--glass-hover)}
@@ -214,9 +214,9 @@ body[data-workspace-theme] :is(.work-frame.desk,.defense){
 .desk :is(.table-action,.card-link,.text-button),.dialog-pane .table-action{font-size:14px;color:var(--primary);font-weight:520}
 .desk :is(.research a,.table-action,.card-link,a.button){text-decoration:none}
 .desk :is(.research a,.table-action,.card-link):hover{text-decoration:underline}
-:is(.desk,.dialog-pane,.defense) a.button{border-radius:var(--pill);font:540 14px/20px var(--font);display:inline-flex;align-items:center;justify-content:center;min-height:40px;gap:8px;padding:9px 19px;border:1px solid var(--border);color:var(--ink);text-decoration:none}
-:is(.desk,.dialog-pane,.defense) a.button.primary{background:var(--accent-fill);border-color:transparent;color:#fff;box-shadow:none}
-:is(.desk,.dialog-pane,.defense) a.button:hover{filter:brightness(1.05);text-decoration:none}
+:is(.desk,.dialog-pane) a.button{border-radius:var(--pill);font:540 14px/20px var(--font);display:inline-flex;align-items:center;justify-content:center;min-height:40px;gap:8px;padding:9px 19px;border:1px solid var(--border);color:var(--ink);text-decoration:none}
+:is(.desk,.dialog-pane) a.button.primary{background:var(--accent-fill);border-color:transparent;color:#fff;box-shadow:none}
+:is(.desk,.dialog-pane) a.button:hover{filter:brightness(1.05);text-decoration:none}
 .desk :is(.paper,.research) .notice,.desk .evidence-card{border:0;border-radius:6px;background:var(--surface-soft);padding:15px 18px;line-height:1.8;font-size:14px}
 .desk .research .notice.warn{color:var(--orange);background:var(--orange-soft)}
 .desk .status-pill,.desk .recommend-tag{padding:4px 10px;font-size:12px;line-height:1.4}

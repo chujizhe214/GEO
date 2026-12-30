@@ -4,7 +4,7 @@ import { agentName } from './product'
 export const navSections = [
   { label:'首页', icon:'home', items:[['home','home','首页']] },
   { label:agentName, icon:'compass', items:[
-    ['agent','compass',agentName], ['autopilot','route','自主优化'], ['defense','expand','现场答辩'], ['quick','zap','数据快查']
+    ['agent','compass',agentName], ['autopilot','route','自主优化'], ['quick','zap','数据快查']
   ] },
   { label:'品牌监测', icon:'radar', items:[
     ['overview','dashboard','品牌总览'], ['monitoring','radar','中立监测'],

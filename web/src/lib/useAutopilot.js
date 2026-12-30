@@ -17,8 +17,8 @@ export const score = value => value == null ? '—' : value.toFixed(3)
 
 export function useAutopilot() {
   const route = useRoute(), router = useRouter(), brandId = state.brand.id
-  const presenting = route.name === 'defense'
-  const viewName = presenting ? 'defense' : 'autopilot'
+  const viewName = 'autopilot'
+  const mode = computed(() => ['learn','lineup','check'].includes(route.query.mode) ? route.query.mode : 'single')
   const endpoint = '/api/strategy/agent', query = '?brandId=' + brandId
   const home = ref(null), run = ref(null), error = ref(''), working = ref(''), loading = ref(false)
   const question = ref(''), parent = ref(null), planId = ref(Number(route.query.plan) || 0), panel = ref(0)
@@ -49,7 +49,7 @@ export function useAutopilot() {
         if (disposed || seq !== request) return
         home.value = view
         if (!plan.value) planId.value = view.plans[0]?.id || 0
-        if (!id && view.busy) id = view.history.find(t => !t.action)?.id
+        if (!id && view.busy && mode.value !== 'lineup' && mode.value !== 'check') id = view.history.find(t => !t.action)?.id
       }
       if (!id) {
         if (home.value.busy) schedule(0, 1500)
@@ -92,6 +92,11 @@ export function useAutopilot() {
   }
   // The sidebar, deep links and browser history can change the run without remounting the view.
   let selectedRun = Number(route.query.run) || 0
+  watch(() => route.query.plan, raw => {
+    if (route.name !== viewName || route.query.run) return
+    const next = Number(raw) || home.value?.plans[0]?.id
+    if (next && next !== planId.value) planId.value = next
+  })
   watch(() => route.query.run, raw => {
     const id = Number(raw) || 0
     if (route.name !== viewName || id === selectedRun) return
@@ -100,12 +105,25 @@ export function useAutopilot() {
     window.scrollTo({top:0, behavior:'instant'})
     refresh(id, true)
   })
-  async function open(id) {
+  function location(nextMode, plan = planId.value) {
+    return { name:viewName, query:{ brand:state.brand.name, plan:plan || undefined,
+      mode:nextMode === 'single' ? undefined : nextMode } }
+  }
+  function selectPlan(id) {
+    if (!busy.value) router.replace(location(mode.value, Number(id)))
+  }
+  async function open(id, nextMode = 'single') {
     selectedRun = id || 0
     reset()
     window.scrollTo({top:0, behavior:'instant'})
-    const context = presenting ? {brand:state.brand.name, plan:planId.value || undefined} : {}
-    router.replace({ name:viewName, query:id ? {...context,run:id} : context })
+    const target = location(nextMode)
+    if (id) {
+      // The run owns its snapshot. A link opened from history may refer to another plan.
+      target.query.run = id
+      delete target.query.plan
+    }
+    await router.replace(target)
+    if (disposed || selectedRun !== (id || 0)) return
     if (id) await refresh(id)
     else if (home.value?.busy) await refresh(0)
   }
@@ -140,7 +158,7 @@ export function useAutopilot() {
   }
   onMounted(() => refresh(Number(route.query.run) || 0, true))
   onUnmounted(() => { disposed = true; seq++; clearTimeout(timer) })
-  return {home, planId, plan, run, report, busy, working, loading, question, error, parent, panel, active, latest,
+  return {home, planId, plan, mode, location, selectPlan, run, report, busy, working, loading, question, error, parent, panel, active, latest,
     canVerify, refresh, open, prepareBlind, start, learning, freeze}
 }
 

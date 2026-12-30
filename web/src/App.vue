@@ -66,9 +66,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown, true))
         <HomeView guest/>
       </main>
     </div>
-    <main v-else-if="route.name==='defense'" id="workspace" tabindex="-1" :inert="!!modal">
-      <router-view :key="state.brand.id" />
-    </main>
     <AppTopbar v-else :inert="!!modal">
       <main id="workspace" class="main-shell" :data-page="route.name"
             :class="route.name === 'home' ? 'home-shell' : 'view'" tabindex="-1">

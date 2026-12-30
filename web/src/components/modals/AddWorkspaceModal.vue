@@ -1,11 +1,13 @@
 <script setup>
 import { reactive, ref } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { createBrand } from '@/store'
 import { closeModal, toast } from '@/ui'
 import ModalShell from '../ModalShell.vue'
 
 const form = reactive({ name: '', website: '', editor: '', industry: '', aliases: '', questions: '' })
 const busy = ref(false)
+const router = useRouter(), route = useRoute()
 
 async function create() {
   const name = form.name.trim()
@@ -20,6 +22,7 @@ async function create() {
       aliases: form.aliases.trim(),
       questions: form.questions.split('\n').map(line => line.trim()).filter(Boolean)
     })
+    if (Object.keys(route.query).length) await router.replace({name:route.name})
     closeModal()
   } catch (error) {
     toast(error.message, 'error')

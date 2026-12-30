@@ -12,7 +12,6 @@ const props=defineProps({
 const route=useRoute()
 const context=computed(()=>{
   const intro={
-    defense:['答辩准备','演示流程',['确认当前问题、样本和改写依据','演示决策过程与知识改动','用新题验证效果并检查回退机制']],
     writing:['稿件工作台','协作流程',['整理来源并提交稿件','核实事实及引用依据','发布到本机或选择外部渠道']]
   }
   const [label, heading, details] = intro[route.name] || [state.brand?.name]

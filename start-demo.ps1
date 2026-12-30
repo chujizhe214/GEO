@@ -165,6 +165,12 @@ Start-DemoDatabase
 $env:GEO_DEMO_ACCOUNTS = 'true'
 $env:GEO_BIND_ADDRESS = '127.0.0.1'
 if ($Real) {
+    # 只提供本次前端构建的文件。Maven 的增量资源复制会在 target 中留下旧页面的脚本。
+    $staticRoot = Join-Path $PSScriptRoot 'server\src\main\resources\static\'
+    if (!$env:SPRING_WEB_RESOURCES_STATICLOCATIONS -and !$env:SPRING_WEB_RESOURCES_STATIC_LOCATIONS -and
+            (Test-Path -LiteralPath (Join-Path $staticRoot 'index.html') -PathType Leaf)) {
+        $env:SPRING_WEB_RESOURCES_STATICLOCATIONS = ([System.Uri]::new($staticRoot)).AbsoluteUri
+    }
     $env:SPRING_PROFILES_ACTIVE = 'real'
     $env:GEO_DEFENSE_MODE = 'true'
     $env:GEO_DEMO_SAMPLES = 'false'

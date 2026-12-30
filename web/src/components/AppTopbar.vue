@@ -104,7 +104,7 @@ watch([()=>route.fullPath,modal,wide],()=>{
     <template v-else>
       <aside class="dock" aria-label="工作区">
         <UiAction class="brand-picker" aria-label="切换品牌工作台" :title="state.brand?.name" @click="openModal(BrandSwitcherModal)">
-          <b class="monogram">{{state.brand?.name?.slice(0,1)||'知'}}</b>
+          <BrandLogo v-if="state.brand" :brand="state.brand" class="dock-logo"/>
           <span v-if="wide">{{state.brand?.name || '选择品牌'}}<small>切换品牌</small></span>
           <Icon v-if="wide" name="chevrons"/>
         </UiAction>

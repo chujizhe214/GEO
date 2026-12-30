@@ -87,7 +87,7 @@ async function openSource(side, key) {
         <span>受控实验 #{{run.id}}</span>
         <small>{{plan.vehicle}}　每组取前 {{plan.k}} 条</small>
       </div>
-      <UiAction ref="exitButton" class="button" @click="leave"><Icon name="close"/>退出演示 <kbd>Esc</kbd></UiAction>
+      <UiAction ref="exitButton" class="button" @click="leave"><Icon name="close"/>退出全屏 <kbd>Esc</kbd></UiAction>
     </header>
 
     <article class="experiment-report">
@@ -99,7 +99,7 @@ async function openSource(side, key) {
         </div>
         <div class="tags">
           <UiAction v-if="run.finishedAt && report" class="button small export" @click="exportTrial(sheet,run,plan)"><Icon name="download"/>导出实验</UiAction>
-          <UiAction v-if="!showing && report" ref="presentButton" class="button small primary" @click="present"><Icon name="expand"/>答辩模式</UiAction>
+          <UiAction v-if="!showing && report" ref="presentButton" class="button small primary" @click="present"><Icon name="expand"/>全屏对比</UiAction>
         </div>
       </div>
       <h4 v-if="run.question" class="trial-question">{{run.question}}</h4>

@@ -1,6 +1,6 @@
 <script setup>
 import { useRouter } from 'vue-router'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui'
 import { canOperate, collectResponses, runCollect, state } from '@/store'
 import { openModal } from '@/ui'
@@ -19,15 +19,12 @@ const reportTab = computed({
   get: () => state.monitorTab === '引用源分析' ? '引用分析' : state.monitorTab,
   set: value => { state.monitorTab = value === '引用分析' ? '引用源分析' : value }
 })
-const desktop = ref(false)
 const viewport = window.matchMedia('(min-width: 1280px)')
+const desktop = ref(viewport.matches)
 function syncTools() {
-  desktop.value = viewport.matches && !!document.getElementById('page-tools')
+  desktop.value = viewport.matches
 }
-onMounted(() => {
-  syncTools()
-  viewport.addEventListener('change', syncTools)
-})
+viewport.addEventListener('change', syncTools)
 onUnmounted(() => viewport.removeEventListener('change', syncTools))
 const query = ref('')
 const busyId = ref(null)
@@ -88,7 +85,7 @@ async function collect(questionId, web = false) {
 </script>
 
 <template>
-  <Teleport to="#page-tools" :disabled="!desktop" v-if="canOperate()">
+  <Teleport defer to="#page-tools" :disabled="!desktop" v-if="canOperate()">
     <div class="page-actions monitor-actions">
       <UiAction class="button" @click="openModal(EngineKeysModal)"><Icon name="key"/>引擎接入</UiAction>
       <UiAction class="button primary" @click="openModal(MonitorConfigModal)"><Icon name="settings"/>配置问题</UiAction>

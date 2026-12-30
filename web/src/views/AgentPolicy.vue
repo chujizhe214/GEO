@@ -9,6 +9,14 @@ const policy = computed(() => props.report.policy)
 const latest = computed(() => policy.value.history.at(-1))
 const chosen = computed(() => policy.value.candidates.find(c => !c.blocked &&
   c.tools.length === policy.value.tools.length && c.tools.every(t => policy.value.tools.includes(t))))
+const layouts = computed(() => {
+  if (!policy.value.diagnosis) return []
+  const best = new Map()
+  for (const item of policy.value.candidates) {
+    if (!best.has(item.layout)) best.set(item.layout,item)
+  }
+  return [...best.values()]
+})
 const expanded = ref(false)
 const excluded = computed(() => policy.value.candidates.filter(c=>c.blocked).length)
 const cols = [['score','总分'],['feedback','反馈'],['retrieval','检索'],['coverage','覆盖'],['control','对照题']]
@@ -82,6 +90,13 @@ const cols = [['score','总分'],['feedback','反馈'],['retrieval','检索'],['
           <span>{{toolLabel(h.tools)}}　{{h.layout}}</span><span>{{outcomes[h.action]}}</span>
           <b>{{h.reward>0?'+':''}}{{score(h.reward)}}</b>
         </div>
+      </UiFold>
+      <UiFold v-if="layouts.length" class="feedback">
+        <template #title>检索方式试排 · {{layouts.length}} 种</template>
+        <p v-for="entry in layouts" :key="entry.layout">
+          <b>{{entry.layout}}</b> · {{entry.layout===policy.layout?'已选':entry.blocked || '备选'}}　
+          覆盖 {{Math.round(100*entry.evidenceFit)}}%　综合 {{score(entry.score)}}
+        </p>
       </UiFold>
       <div v-if="policy.candidates.length" class="score-table" aria-label="策略候选评分">
         <p class="score-guide">反馈占 40%，检索占 40%，证据覆盖占 15%，{{run.learning?'探索占 5%，优先尝试较少使用的组合':'初始优先级占 5%，优先比较本题能入围的方案'}}。共试排 {{policy.probes}} 题。</p>

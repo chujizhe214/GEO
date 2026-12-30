@@ -1,4 +1,5 @@
 <script setup>
+import { useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import { closeModal, openModal } from '@/ui'
 import { canOperate, openBrand, state } from '@/store'
@@ -6,10 +7,18 @@ import ModalShell from '../ModalShell.vue'
 import Icon from '../Icon.vue'
 import AddWorkspaceModal from './AddWorkspaceModal.vue'
 
+const router = useRouter()
+const route = useRoute()
 async function choose(brand) {
   if (brand.id === state.brand?.id) { closeModal(); return }
   try {
-    await openBrand(brand)
+    // Experiment IDs, selected documents and task links all belong to one brand.
+    if (route.name === 'autopilot') {
+      await router.replace({name:route.name, query:{brand:brand.name, mode:route.query.mode}})
+    } else {
+      if (Object.keys(route.query).length) await router.replace({name:route.name})
+      await openBrand(brand)
+    }
     closeModal()
   } catch (error) {
     /* 失败提示由 api 层统一 toast */

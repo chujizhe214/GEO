@@ -16,7 +16,7 @@ const orders=ref([]), order=ref(null), page=ref(), control=ref(), receipt=ref(''
 const focus=ref(Number(route.query.study)), rounds=ref(3), error=ref(''), sending=ref(false)
 const carUrl=ref('')
 const carRows=computed(()=>data.value?.carRows?.filter(a=>a.carCited!=null && !a.error && a.q===current.value.selected && ['deepseek-web','qwen-native'].includes(a.mode)) || [])
-const defense=computed(()=>'/api/field/'+current.value.id+'/defense?brandId='+brand)
+const reportUrl=computed(()=>'/api/field/'+current.value.id+'/report?brandId='+brand)
 const current=computed(()=>history.value.find(s=>s.id===focus.value))
 const running=computed(()=>history.value.find(s=>s.running))
 const data=computed(()=>current.value && JSON.parse(current.value.snapshot))
@@ -133,8 +133,8 @@ const showGuide=computed(()=>!loading.value && !error.value && !pages.value.leng
   <template v-else>
   <PageHeading v-if="!showGuide || history.length" title="发布复测" desc="从公开求助帖选题。初筛、改稿实验和联网复测分别计算。">
     <UiAction class="button" :disabled="loading" @click="refresh"><Icon name="refresh"/>刷新</UiAction>
-    <a v-if="current?.registeredAt && !current.running" :href="defense+'&download=true'" download class="button">下载离线版</a>
-    <a v-if="current?.registeredAt && !current.running" :href="defense" target="_blank" rel="noopener" class="button primary">答辩演示 ↗</a>
+    <a v-if="current?.registeredAt && !current.running" :href="reportUrl+'&download=true'" download class="button">下载离线版</a>
+    <a v-if="current?.registeredAt && !current.running" :href="reportUrl" target="_blank" rel="noopener" class="button primary">查看复测报告 ↗</a>
   </PageHeading>
   <div class="research">
     <p class="warn" role="alert" v-if="error">{{error}}</p>
@@ -250,7 +250,7 @@ const showGuide=computed(()=>!loading.value && !error.value && !pages.value.leng
             <span v-for="a in carRows" :key="a.id"> A{{a.id}} {{a.carCited?'已引用':'未引用'}}</span></p>
           <template v-else-if="canOperate()">
             <UiAction v-if="!data.carRows?.length" :disabled="active" class="button" @click="run('carBaseline')">锁定最近三批双平台采集</UiAction>
-            <p>在<a :href="defense+'#4'" target="_blank" rel="noopener">答辩演示最后一页</a>复制审核稿标题和正文。用自己的<a href="https://chejiahao.autohome.com.cn/Default/WhatisCheJiahao" target="_blank" rel="noopener noreferrer">车家号</a>完成发布，保留引文编号并标注 AI 辅助。通过审核后粘贴公开链接。</p>
+            <p>在<a :href="reportUrl+'#4'" target="_blank" rel="noopener">复测报告</a>中复制审核稿标题和正文。用自己的<a href="https://chejiahao.autohome.com.cn/Default/WhatisCheJiahao" target="_blank" rel="noopener noreferrer">车家号</a>完成发布，保留引文编号并标注 AI 辅助。通过审核后粘贴公开链接。</p>
             <div class="lineup"><UiField class="input" type="url" v-model.trim="carUrl" aria-label="车家号文章链接" placeholder="https://chejiahao.autohome.com.cn/info/…"/>
               <UiAction class="button" :disabled="active || !carUrl" @click="run('car')">核验并关联</UiAction></div>
             <small>平台可能拒绝匿名读取。无法确认正文时不会登记。两处发布分别核算引用，原链接与原始记录保留。</small>
@@ -270,7 +270,7 @@ const showGuide=computed(()=>!loading.value && !error.value && !pages.value.leng
           <h4>主站原题采集 · {{current.registeredAt?'发布后':'发布前'}}</h4>
           <div class="lineup">
             <label v-for="m in allowed" :key="m.id"><UiChoice :value="m.id" v-model="selected"/> {{names[m.id]}} · {{m.model}}</label>
-            <WorkSelect class="field-select picker" v-model="rounds" aria-label="轮数"><WorkOption v-for="n in 5" :key="n" :value="n">{{n}} 轮</WorkOption></WorkSelect>
+            <WorkSelect class="field-select round-count" v-model="rounds" aria-label="轮数"><WorkOption v-for="n in 5" :key="n" :value="n">{{n}} 轮</WorkOption></WorkSelect>
             <UiAction class="button primary" :disabled="active || !selected.length" @click="run(current.registeredAt?'after':'before')">{{current.registeredAt?'同题复测':'建立基线'}} · {{rounds*selected.length*2}} 次</UiAction>
           </div>
           <small>每次同时问目标题和对照题，不附带文章、网址或品牌提示。新增复测会累计保留，按原模型和模式匹配。</small>
@@ -317,7 +317,8 @@ const showGuide=computed(()=>!loading.value && !error.value && !pages.value.leng
 .form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin:16px 0}
 label{font-size:13px;color:var(--muted);min-width:0}
 .form .input{display:block;width:100%;max-width:100%;margin-top:4px;text-overflow:ellipsis}
-.work-select.picker{width:auto;max-width:100%}
+.work-select.picker{width:min(100%,21rem)}
+.work-select.round-count{width:min(100%,8rem)}
 .scroll{overflow-x:auto;margin:12px 0;border-radius:16px;border:1px solid var(--glass-stroke);background:var(--glass-panel);scrollbar-width:thin}
 .scroll tr:last-child td{border-bottom:0}
 .scroll tbody tr:hover td{background:var(--glass-hover)}

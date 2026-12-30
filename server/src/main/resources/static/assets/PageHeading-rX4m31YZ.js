@@ -1,0 +1,1 @@
+import{o as l,e as n,E as e,v as a,J as o}from"./primitives-urQ-KXPZ.js";const i={class:"page-heading"},c={class:"page-actions"},p={__name:"PageHeading",props:{title:{type:String,default:""},desc:{type:String,default:""}},setup(t){return(s,d)=>(l(),n("div",i,[e("div",null,[e("h1",null,a(t.title),1),e("p",null,a(t.desc),1)]),e("div",c,[o(s.$slots,"default")])]))}};export{p as _};

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { state } from '@/store'
 import { outcomes, score, toolLabel } from '@/lib/useAutopilot'
 import Icon from '@/components/Icon.vue'
@@ -26,6 +26,8 @@ const metrics = computed(() => [
 ])
 const rank = (mention, n) => n ? '第 ' + n + ' 位' : mention ? '未列位' : '未提及'
 const symbols = { ACCEPT:'check', REVERT:'rollback', KEEP:'minus' }
+const verdict = ref('')
+const filtered = computed(() => rows.value.filter(r => !verdict.value || r.action===verdict.value))
 const recent = computed(() => rows.value.slice(0,12).reverse())
 </script>
 
@@ -72,7 +74,14 @@ const recent = computed(() => rows.value.slice(0,12).reverse())
     <UiFold>
       <template #title>逐轮查看问题、策略和位次</template>
       <p class="scope">提及按回答计数，品牌依据实验冻结时的名称和别名统计。MRR 是编号位次倒数的平均值，未列位计 0。提及可能来自对比或排除。各轮问题和草案可能不同，汇总只描述这些样本。</p>
-      <div v-for="r in rows" :key="r.id" class="round-row" :class="{current:current?.id===r.id}">
+      <WorkSelect aria-label="按验证结论筛选" v-model="verdict">
+        <WorkOption value="">全部结论</WorkOption>
+        <WorkOption value="ACCEPT">当轮保留</WorkOption>
+        <WorkOption value="KEEP">未确认增益</WorkOption>
+        <WorkOption value="REVERT">已回退</WorkOption>
+      </WorkSelect>
+      <p v-if="!filtered.length" class="scope">没有符合条件的记录。</p>
+      <div v-for="r in filtered" :key="r.id" class="round-row" :class="{current:current?.id===r.id}">
         <b>第 {{r.roundNo}} 轮</b>
         <div>
           <span>{{r.question}}</span>
@@ -81,6 +90,7 @@ const recent = computed(() => rows.value.slice(0,12).reverse())
         <div class="round-rank">
           <small>品牌　{{rank(r.brandBefore,r.brandRankBefore)}} → {{rank(r.brandAfter,r.brandRankAfter)}}</small>
           <small>产品　{{rank(r.before,r.beforeRank)}} → {{rank(r.after,r.afterRank)}}</small>
+          <small v-if="r.beforePosition && r.afterPosition">检索　第 {{r.beforePosition}} → 第 {{r.afterPosition}} 位</small>
         </div>
         <span v-if="current?.id===r.id" class="primary-text">本轮</span>
         <UiAction v-else class="plain" type="button" :aria-label="'查看第 '+r.roundNo+' 轮结果'" :disabled="busy" @click="$emit('open',r.id)">

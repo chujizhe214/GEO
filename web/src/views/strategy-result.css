@@ -23,7 +23,7 @@
 .trial-sheet .trial-meta .tags:last-child {gap: 8px}
 .trial-sheet :deep(.recent) {
   max-width: 100%;
-  width: auto;
+  width: min(100%, 14rem);
   min-height: 32px;
   font-weight: 600;
   font-size: 13px;
@@ -32,7 +32,7 @@
 }
 .trial-sheet .trial-meta small, .trial-sheet .editor-note small,
 .trial-sheet .arm-materials {font-size: 12px;line-height: 1.55}
-.trial-sheet .report-mode {font-size: 13px;font-weight: 550}
+.trial-sheet .report-mode {font-size: 13px;font-weight: 550;margin-right:8px}
 .trial-sheet .trial-question {
   font-size: clamp(16px, 1.25vw, 20px);
   font-weight: 600;
@@ -170,7 +170,6 @@
 
 /* A filtered container would clip the fixed presentation to the experiment card. */
 :global(body:has(.trial-sheet.presenting)) {overflow:hidden}
-:global(.defense .def-block:has(.trial-sheet.presenting)) {animation:none}
 :global(.research.strategy:has(> .trial-sheet.presenting)) {
   -webkit-backdrop-filter:none;
   backdrop-filter:none;

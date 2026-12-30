@@ -35,12 +35,13 @@ function options(nodes) {
 </script>
 <template>
   <div v-bind="$attrs" class="work-select" :data-value="modelValue">
-    <ComboboxRoot v-for="items in [options($slots.default?.())]" :key="0" v-model:open="open"
+    <ComboboxRoot class="pick-root" v-for="items in [options($slots.default?.())]" :key="0" v-model:open="open"
       :disabled="disabled" :model-value="selected"
       :ignore-filter="!searchable" @update:model-value="choose">
       <ComboboxAnchor class="pick-anchor" :class="{active:open}">
         <ComboboxInput :id="id" :aria-label="ariaLabel" :readonly="!searchable" class="pick-input" :placeholder="placeholder"
           :display-value="val=>items.find(item=>item.value===val)?.text || ''"
+          :title="items.find(item=>item.value===selected)?.text || placeholder"
           @click="openOptions" @focus="searchable && $event.currentTarget.select()" @keydown.enter.stop />
         <ComboboxTrigger class="pick-trigger" aria-label="展开选项"><Icon name="down" :size="15"/></ComboboxTrigger>
       </ComboboxAnchor>

@@ -48,7 +48,7 @@ export const hasWorkspace = computed(() => !!state.brand && (state.online || sta
 export const canOperate = () => state.demo || state.user?.role === 'OPERATOR'
 export const canEdit = () => state.demo || state.user?.role === 'EDITOR'
 
-const EDITOR_ROUTES = ['home', 'overview', 'monitoring', 'writing', 'agent', 'autopilot', 'defense', 'quick', 'lab', 'bench', 'optimization', 'field', 'rewrite', 'strategy', 'tasks']
+const EDITOR_ROUTES = ['home', 'overview', 'monitoring', 'writing', 'agent', 'autopilot', 'quick', 'lab', 'bench', 'optimization', 'field', 'rewrite', 'strategy', 'tasks']
 export function routeAllowed(route) {
   if (state.defenseMode && ['commerce', 'diagnosis', 'workspaces'].includes(route)) return false
   return canOperate() || EDITOR_ROUTES.includes(route)

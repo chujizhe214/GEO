@@ -6,7 +6,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const fs = require('node:fs')
 const root = 'http://127.0.0.1:8085'
-const folder = path.resolve(__dirname,'../output/知域GEO/雷柏期末答辩')
+const folder = path.resolve(__dirname,process.env.GEO_CHECK_OUTPUT || '../output/知域GEO/雷柏优化验收')
 const live = process.argv.includes('--live')
 const freeze = live || process.argv.includes('--freeze')
 const save = (file,data)=>fs.writeFileSync(path.join(folder,file),JSON.stringify(data,null,2))
@@ -16,7 +16,20 @@ async function run() {
   const page=await browser.newPage({viewport:{width:1366,height:768},locale:'zh-CN',colorScheme:'light',reducedMotion:'reduce'})
   const $=s=>page.locator(s)
   const btn=name=>page.getByRole('button',{name,exact:true}).first()
-  const stage=n=>$('.def-top nav button').nth(n-1).click()
+  const stage=n=>$('.run-head .steps button').nth(n-1).click()
+  const library=root+'/#/autopilot?brand='+encodeURIComponent('雷柏')+'&mode=learn'
+  async function selectPlan(plan){
+    if((await $('#auto-source').inputValue()).includes(plan.vehicle))return
+    await $('.source-picker .pick-trigger').click()
+    await $('.pick-option').filter({hasText:plan.vehicle}).first().click()
+    await page.waitForFunction(v=>document.getElementById('auto-source')?.value.includes(v),plan.vehicle)
+  }
+  async function history(id){
+    await page.goto(library)
+    await $('.record-panel > .fold-title').click()
+    await $('button[aria-label="查看验证记录 #'+id+'"]').click()
+    await $('.trial-sheet').waitFor()
+  }
   const shot=async file=>{
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
     assert.ok(overflow<=1,file+' overflow '+overflow)
@@ -34,17 +47,17 @@ async function run() {
     return r.json()
   }
   try {
-    await page.goto(root+'/#/defense?brand='+encodeURIComponent('雷柏'))
+    await page.goto(library)
     await $('#login-username').waitFor()
     const cfg=fs.readFileSync(path.join(__dirname,'server/src/main/resources/application.yml'),'utf8')
     const key=process.env.GEO_OPERATOR_PASSWORD || cfg.match(/GEO_OPERATOR_PASSWORD:([^}]+)/)?.[1]
     assert.ok(key)
     assert.equal(new URL(page.url()).origin,root)
-    await $('#login-username').fill('operator')
-    await $('#login-password').fill(key).catch(()=>{throw Error('Local login unavailable')})
-    await $('.login-card button[type=submit]').click()
-    await $('.def-samples').waitFor()
-    assert.equal(await $('.def-context b').innerText(),'雷柏')
+    await $('#login-username input').fill('operator')
+    await $('#login-password input').fill(key).catch(()=>{throw Error('Local login unavailable')})
+    await $('.login-card md-filled-button').click()
+    await $('#auto-source').waitFor()
+    assert.ok((await $('.brand-picker:visible').first().innerText()).includes('雷柏'))
     const brand=(await api('bootstrap')).brands.find(b=>b.name==='雷柏')
     const query='?brandId='+brand.id
     const base='strategy/agent'
@@ -53,10 +66,10 @@ async function run() {
     const plan=before.plans.find(p=>p.vehicle==='MT760PRO')
     const mini=before.plans.find(p=>p.vehicle==='MT760 mini')
     assert.ok(plan && mini && !before.busy)
-    const current=$('select[aria-label="主实验资料"]')
-    if(Number(await current.inputValue())!==plan.id) await current.selectOption(String(plan.id))
-    await $('.def-samples').waitFor()
-    assert.equal(await $('.def-samples button').count(),plan.observations)
+    await selectPlan(plan)
+    await $('.feedback-panel > .fold-title').click()
+    await $('.sample-list button').first().waitFor()
+    assert.equal(await $('.sample-list button').count(),plan.observations)
     const item=id=>api(base+'/'+id+query)
     const series=before.learning.find(l=>l.digest===plan.digest)
     const accepted=series.rounds.findLast(r=>r.action==='ACCEPT')
@@ -68,42 +81,45 @@ async function run() {
       if(r.method()==='POST')posts.push(new URL(r.url()).pathname)
     })
     await shot('01-自主分析')
-    await $('select[aria-label="历史盲测"]').selectOption(String(accepted.id))
+    await history(accepted.id)
     await $('.trial-sheet .targetref').first().waitFor()
-    assert.ok((await $('.def-meta:visible').innerText()).includes('历史回放'))
+    assert.ok((await $('.run-origin').innerText()).includes('#'+accepted.id))
     assert.equal(await $('.trial-sheet .output').count(),2)
     assert.equal(await $('.trial-sheet .trial-question').innerText(),accepted.question)
     await shot('04-历史盲测')
     await $('.trial-sheet .targetref').first().click()
-    assert.ok(await $('.trial-sheet details[open] .source:visible').count()>0)
+    assert.ok(await $('.trial-sheet .fold-content .source:visible').count()>0)
     await stage(2)
     await shot('02-策略决策')
     if(p.policy.diagnosis){
-      assert.equal(await $('.def-layouts>div').count(),new Set(p.policy.candidates.map(c=>c.layout)).size)
-      assert.ok((await $('.def-layouts .preferred').innerText()).includes(p.policy.layout))
+      const layouts=$('.policy-board .feedback').filter({hasText:'检索方式试排'})
+      await layouts.locator('.fold-title').click()
+      assert.equal(await layouts.locator('.fold-content p').count(),new Set(p.policy.candidates.map(c=>c.layout)).size)
+      assert.ok((await layouts.innerText()).includes(p.policy.layout))
     }
     const rejected=series.rounds.filter(r=>r.action==='REVERT')
     if(rejected.length){
-      await $('.def-archive summary').click()
-      await $('select[aria-label="筛选盲测结论"]').selectOption('REVERT')
-      assert.equal(await $('.def-records button').count(),rejected.length)
-      await $('.def-records button').first().click()
+      await page.goto(library)
+      await $('.feedback-panel > .fold-title').click()
+      await $('.rounds .fold-title').filter({hasText:'逐轮查看'}).click()
+      await $('.rounds .pick-trigger').click()
+      await $('.pick-option').filter({hasText:'已回退'}).click()
+      await page.waitForFunction(n=>document.querySelectorAll('.round-row').length===n,rejected.length)
+      await $('.round-row button').first().click()
       await $('.trial-question').filter({hasText:rejected.at(-1).question}).waitFor()
       await stage(3)
       const review=JSON.parse((await item(rejected.at(-1).id)).snapshot)
       if(review.draft.passages.some(p=>p.indexText)){
-        await $('.def-index').waitFor()
-        await $('.def-accent details summary').click()
+        await $('.audit-grid .fold-title').filter({hasText:'检索文本'}).first().click()
         await shot('03-联读索引')
       }
-      await $('select[aria-label="历史盲测"]').selectOption(String(accepted.id))
-      await $('.trial-question').filter({hasText:accepted.question}).waitFor()
+      await history(accepted.id)
       await stage(2)
       console.log('History filter, rollback review and indexed passages passed')
     }
-    const more=page.getByRole('button',{name:/查看全部 .* 组/})
+    const more=$('.show-all')
     if(await more.count())await more.click()
-    assert.equal(await $('.def-scores li').count(),p.policy.candidates.length)
+    assert.equal(await $('.candidate-score:visible').count(),p.policy.candidates.length)
     await stage(3)
     await shot('03-知识优化')
     await page.emulateMedia({colorScheme:'dark'})
@@ -113,10 +129,10 @@ async function run() {
       await stage(n)
       await shot('mobile-'+n)
     }
-    await stage(5)
-    const pick=$('select[aria-label="回退测试资料"]')
+    await page.getByRole('link',{name:'回退检查',exact:true}).click()
+    await $('#auto-source').waitFor()
     for(const m of [mini,plan]) {
-      await pick.selectOption(String(m.id))
+      await selectPlan(m)
       const resp=page.waitForResponse(r=>r.url().endsWith('/agent/safeguard') && r.request().method()==='POST')
       await $('.def-block[aria-label="回退检查"] .def-primary').click()
       const data=await (await resp).json()
@@ -138,15 +154,15 @@ async function run() {
     }
     assert.deepEqual((await home()).history,before.history)
     assert.deepEqual(posts,['/api/strategy/agent/safeguard','/api/strategy/agent/safeguard'])
+    await history(accepted.id)
     await page.reload()
     await $('.trial-sheet').waitFor()
-    assert.ok((await $('.def-meta:visible').innerText()).includes('历史回放'))
+    assert.ok((await $('.run-origin').innerText()).includes('#'+accepted.id))
     assert.deepEqual(failures,[])
     console.log('History, five stages, evidence, light/dark, mobile, safeguards, reload passed')
     if(freeze) {
-      await $('.def-footer .def-quiet').click()
-      await page.waitForURL(url=>!url.hash.includes('run='+accepted.id),{timeout:30000})
-      await $('.def-scores .picked').waitFor({timeout:65000})
+      await $('.run-head .resume, .run-head .next-round').first().click()
+      await $('.freeze-summary').waitFor({timeout:65000})
       const prepared=(await home()).learning.find(l=>l.digest===plan.digest)
       const parent=await item(prepared.readyId)
       assert.ok(parent.action==='FROZEN' && parent.learning && parent.calls===0)
@@ -159,20 +175,20 @@ async function run() {
       await shot('03-本轮草案')
       console.log('Locked',parent.id, parent.draftHash.slice(0,12))
       save('freeze-'+parent.id+'.json',parent)
-      await stage(4)
-      const prompt=$('#def-prompt')
+      await $('.new-blind').click()
+      const prompt=$('#auto-question textarea')
       await prompt.waitFor()
       await shot('04-现场提问')
       const submit=async q=>{
         await prompt.fill(q)
         const result=page.waitForResponse(r=>r.url().endsWith('/strategy/agent') && r.request().method()==='POST')
-        await btn('开始独立盲测').click()
+        await $('.auto-actions .execute').click()
         return result
       }
       for(const q of [accepted.question,'雷柏生产的无线鼠标哪个系列值得买？']){
         const r=await submit(q)
         assert.equal(r.status(),409)
-        await $('.def-error').waitFor()
+        await $('.problem').waitFor()
       }
       assert.equal((await home()).history[0].id,before.learning.find(l=>l.digest===plan.digest).readyId ? before.history[0].id : parent.id)
       console.log('Duplicate and brand hints refused before cloud call')
@@ -183,8 +199,8 @@ async function run() {
         const result=await submit(q)
         assert.equal(result.status(),200)
         const id=(await result.json()).id
-        await $('.def-meta:visible').filter({hasText:'本次提交'}).waitFor()
-        await $('.def-block:visible h1').filter({hasNotText:'正在验证新题'}).waitFor({timeout:180000})
+        await $('.run-origin').filter({hasText:'#'+id}).waitFor()
+        await $('.trial-sheet, .stop').first().waitFor({timeout:180000})
         const child=await item(id)
         console.log('Trial',id,child.status,child.action,child.calls,child.reason)
         save('live-'+id+'.json',child)
@@ -206,27 +222,19 @@ async function run() {
     }
     assert.deepEqual(failures,[])
     if (!live) {
-      await page.goto(root+'/#/defense?brand='+encodeURIComponent('雷柏'))
-      await $('.def-samples').waitFor()
-      await btn('回放 #'+accepted.id+' · 保留实验草案').click()
-      await $('.trial-sheet .targetref').first().waitFor()
+      await history(accepted.id)
       assert.equal(await $('.trial-sheet .trial-question').innerText(),accepted.question)
       if (freeze) {
-        await page.goto(root+'/#/defense?brand='+encodeURIComponent('雷柏')+'&plan='+plan.id)
-        await $('.def-samples').waitFor()
-        await btn('打开冻结方案').click()
-        await $('.def-scores .picked').waitFor()
-        await btn('对照知识改动').click()
-        await btn('邀请老师出题').click()
-        await $('#def-prompt').waitFor()
-        assert.equal(await $('#def-prompt').inputValue(),'')
-        console.log('Ready at the independent question entry')
+        await page.goto(library)
+        await $('.learn-start .resume').click()
+        await $('.new-blind').click()
+        assert.equal(await $('#auto-question textarea').inputValue(),'')
       }
     }
     console.log('PASS')
   }catch(e) {
     console.error('state',page.url(),failures,await $('.def-error').allTextContents())
-    if(await $('.defense').count())await page.screenshot({path:path.join(folder,'check-failure.png')})
+    if(await $('.autopilot').count())await page.screenshot({path:path.join(folder,'check-failure.png')})
     throw e
   } finally {await browser.close()}
 }

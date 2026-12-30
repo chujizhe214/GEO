@@ -5,18 +5,16 @@ import { apiCall } from '@/api'
 import { canOperate } from '@/store'
 import BrandLogo from '@/components/BrandLogo.vue'
 import Icon from '@/components/Icon.vue'
-import LensMark from '@/components/LensMark.vue'
 import DialoguePanel from '@/components/DialoguePanel.vue'
 import { displayTime } from '@/lib/format'
 const AgentReply=defineAsyncComponent(()=>import('@/components/AgentReply.vue'))
-const props=defineProps(['plan','brand','ready','screen'])
-defineEmits(['expand'])
+const props=defineProps(['plan','brand','ready'])
 const route=useRoute(), router=useRouter(), base='/api/strategy/agent/lineup'
 const apiQuery='?brandId='+props.brand.id
-const single=computed(()=>({name:'defense',query:{brand:props.brand.name,plan:props.plan.id}}))
+const single=computed(()=>({name:'autopilot',query:{brand:props.brand.name,plan:props.plan.id,mode:'learn'}}))
 const history=ref([]), shelf=ref(null), item=ref(null), view=ref('ask'), question=ref(''), error=ref('')
 const picked=ref(''), submitting=ref(false), waiting=ref(true), check=ref('old'), remoteBusy=ref(false)
-const steps=[['ask','出题'],['select','选型'],['answer','验证'],['log','历史']]
+const steps=[['ask','提问'],['select','选型'],['answer','验证'],['log','历史记录']]
 const states={ASK:'等待补充',GAIN:'确认增益',KEEP:'未确认增益',REVERT:'回退',ABSTAIN:'放弃选型',REVIEW:'非独立题',ERROR:'未完成'}
 const data=computed(()=>shelf.value?.payload ? JSON.parse(shelf.value.payload) : null)
 const library=computed(()=>data.value?.research)
@@ -95,7 +93,7 @@ function go(to){
   window.scrollTo({top:0,behavior:'instant'})
 }
 function link(id){
-  return {name:'defense',query:{...single.value.query,mode:'lineup',...(id?{case:String(id)}:{})}}
+  return {name:'autopilot',query:{...single.value.query,mode:'lineup',...(id?{case:String(id)}:{})}}
 }
 let timer, revision=0, closed=false
 const fetchRow=id=>apiCall(base+'/'+id+apiQuery)
@@ -145,12 +143,13 @@ async function load(id,initial=false){
 watch(()=>route.query.case,id=>{check.value='old';load(Number(id)||0,true)},{immediate:true})
 onUnmounted(()=>{closed=true;revision++;clearTimeout(timer)})
 async function send(freeze=false){
-  if(locked.value||!canOperate())return
+  if(closed || locked.value || !canOperate() || (freeze ? !props.ready : !shelf.value || archived.value || question.value.trim().length<4))return
   submitting.value=true;error.value=''
   try{
     const body=freeze ? {brandId:props.brand.id,planId:props.plan.id,digest:props.plan.digest,referenceId:props.ready}
       : {brandId:props.brand.id,shelfId:shelf.value.id,stamp:shelf.value.stamp,question:question.value.trim()}
     const {id}=await apiCall(base+(freeze?'/dialogue':''),{method:'POST',body:JSON.stringify(body)})
+    if(closed)return
     submitted.add(id)
     if(!freeze)question.value=''
     waiting.value=true
@@ -165,6 +164,7 @@ async function respond({text,skip}){
   submitting.value=true;error.value=''
   try{
     await apiCall(base+'/'+id+'/reply',{method:'POST',body:JSON.stringify({brandId:props.brand.id,token,text,skip})})
+    if(closed)return
     submitted.add(id)
     if(item.value?.id===id)await load(id)
   }catch(e){error.value=e.message}
@@ -181,18 +181,16 @@ function startOver(){
 </script>
 
 <template>
-  <div class="defense range">
-    <header class="def-top">
-      <RouterLink to="/home"><LensMark/></RouterLink>
+  <section class="selection-panel range">
+    <div class="catalog-bar">
       <nav aria-label="多型号实验">
         <UiAction v-for="[id,name] in steps" :key="id" :aria-current="view===id?'step':undefined"
           :disabled="(id==='select'&&!item?.question) || (id==='answer'&&!canCompare) || (id==='ask'&&running&&!!item?.question)"
           @click="id==='ask'?startOver():go(id)">{{name}}</UiAction>
       </nav>
-      <div><UiAction class="def-icon" :aria-label="screen?'退出全屏':'全屏'" @click="$emit('expand')"><Icon :name="screen?'contract':'expand'"/></UiAction>
-        <RouterLink class="def-quiet" :to="single">单型号答辩</RouterLink></div>
-    </header>
-    <main class="def-wrap">
+      <RouterLink v-if="!shelf" class="def-quiet" :to="single">多轮学习 <Icon name="arrow"/></RouterLink>
+    </div>
+    <div class="def-wrap">
       <div class="def-context">
         <div><BrandLogo :brand="brand"/><b>{{brand.name}}</b><span>{{interactive?'Agent 交互选型':'Agent 多型号选型'}}</span></div>
         <small v-if="shelf">目录 #{{shelf.id}} · {{products.length}} 款 · {{shelf.stamp.slice(0,12)}}　{{displayTime(shelf.finishedAt)}}</small>
@@ -204,12 +202,12 @@ function startOver(){
       <template v-if="!waiting">
       <section v-if="view==='ask'" class="def-block">
         <p class="def-meta">{{data?.category || brand.industry}}　/　独立盲测</p>
-        <h1>这次，哪一款更合适？</h1>
+        <h1>按需求选择型号</h1>
         <template v-if="shelf">
           <p class="def-intro" v-if="interactive">说说你怎么用，或现在遇到了什么困扰。Agent 只追问会影响选择的细节，再从 {{products.length}} 款产品中查证，比较补充需求前后的推荐。</p>
           <p class="def-intro" v-else-if="split">用自己的话描述需求。Agent 会先区分必要条件、偏好和可接受的替代方案，再从 {{products.length}} 款产品中查证。你可以核对每个取舍和两组原始回答。</p>
-          <p class="def-intro" v-else-if="library">让老师描述使用场景。Agent 会比较 {{products.length}} 款产品，官网资料不足时查找外部评测，再用同一道题验证补充证据有没有帮助。</p>
-          <p class="def-intro" v-else>让老师描述使用环境、预算和要求。Agent 会从 {{products.length}} 款产品里选出最有依据的一款，再和固定型号 {{plan.vehicle}} 做同题对照。</p>
+          <p class="def-intro" v-else-if="library">描述你的使用场景。Agent 会比较 {{products.length}} 款产品，官网资料不足时查找外部评测，再用同一道题验证补充证据有没有帮助。</p>
+          <p class="def-intro" v-else>输入使用环境、预算和要求。Agent 会从 {{products.length}} 款产品里选出最有依据的一款，再和固定型号 {{plan.vehicle}} 做同题对照。</p>
           <RouterLink v-for="pending in pendingReplies" :key="pending.id" class="rg-pending" :to="link(pending.id)">继续回答 #{{pending.id}}　{{pending.question}}　↗</RouterLink>
           <UiForm class="def-panel def-ask" @submit.prevent="send(false)" v-if="canOperate()">
             <label for="line-question"><Icon name="lock"/> 目录和规则已冻结 · 请勿指定品牌或型号</label>
@@ -277,7 +275,7 @@ function startOver(){
         </div>
       </section>
       <section v-else-if="view==='log'" class="def-block">
-        <p class="def-meta">历史记录　/　点击题目查看原始回答</p><h1>每一次选型，都能复查</h1>
+        <p class="def-meta">历史记录　/　点击题目查看原始回答</p><h1>选型记录</h1>
         <p class="def-intro" v-if="shelf">当前目录完成 {{completed.length}} 题。相对{{labels.old}}确认增益 {{completed.filter(r=>r.action==='GAIN').length}} 题。放弃与回退均计入总数。</p>
         <div class="rg-history">
           <RouterLink v-for="r in history" :key="r.id" :to="link(r.id)" @click="Number(route.query.case)===r.id && go(r.question?(canCompare?'answer':'select'):'ask')">
@@ -470,14 +468,14 @@ function startOver(){
             <p v-for="(e,i) in log.events" :key="i">{{displayTime(e.time)}}　{{e.message}}</p>
           </UiFold>
           <div class="def-line def-footer"><UiAction class="def-quiet" @click="go('log')">全部实验</UiAction>
-            <UiAction variant="filled" class="def-primary" :disabled="locked" @click="startOver">邀请老师再出一题 <Icon name="arrow"/></UiAction>
+            <UiAction variant="filled" class="def-primary" :disabled="locked" @click="startOver">继续提问 <Icon name="arrow"/></UiAction>
           </div>
         </template>
       </section>
       </template>
       <p class="def-foot rg-scope">本机知识库 · 真实模型请求 · 仅用于受控对照，不代表公网推荐率</p>
-    </main>
-  </div>
+    </div>
+  </section>
 </template>
 
 <style scoped>
@@ -490,7 +488,6 @@ function startOver(){
 .range .def-context{margin-bottom:clamp(18px,2.5vh,30px)}
 .range .def-ask .ui-field{margin:12px 0}
 .range .def-ask{padding:24px}
-.range .def-top .def-quiet{white-space:nowrap}
 .rg-context,.rg-results,.rg-candidates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .rg-context{margin:30px 0 22px;gap:26px}
 .rg-context div{border-left:2px solid var(--line);padding-left:16px}
@@ -543,7 +540,6 @@ function startOver(){
   .rg-history a{grid-template-columns:3em 1fr auto;gap:8px}
   .rg-history a span{grid-column:1/-1;grid-row:1}
   .range .def-ask{padding:16px}
-  .range .def-top .def-quiet{padding:0}
   .rg-answer{max-height:365px}
 }
 </style>

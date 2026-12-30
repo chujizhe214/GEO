@@ -1,12 +1,13 @@
 // Runs against the local Rapoo demo. Requires a real frozen catalogue and completed trials.
 // Default submissions are duplicates or directed questions (expected HTTP 409).
+// --read-only verifies existing records without any experiment submissions.
 // --live [folder] spends API credits on one locked Qwen batch. It will not overwrite saved results.
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
 const root='http://127.0.0.1:8085'
-const folder=path.join(__dirname,'../output/知域GEO/雷柏多型号选型-验收')
+const folder=path.resolve(__dirname,process.env.GEO_CHECK_OUTPUT || '../output/知域GEO/雷柏多型号选型-验收')
 async function run(){
   fs.mkdirSync(folder,{recursive:true})
   const browser=await chromium.launch({channel:'msedge',headless:true})
@@ -14,25 +15,34 @@ async function run(){
   const $=s=>page.locator(s)
   const btn=name=>page.getByRole('button',{name,exact:true}).first()
   const shot=async name=>{
+    // Resizing can cross the breakpoint that moves the workspace toolbar.
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))})
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
     assert.ok(overflow<=1,name+' overflow '+overflow)
     await page.screenshot({path:path.join(folder,name+'.png'),fullPage:true})
   }
   const err=[]
-  page.setDefaultTimeout(45000)
+  const readOnly=process.argv[2]==='--read-only'
+  page.setDefaultTimeout(readOnly?10000:45000)
+  if(readOnly)await page.route('**/api/**',route=>{
+    const req=route.request()
+    if(req.method()==='GET'||new URL(req.url()).pathname==='/api/session/login')return route.continue()
+    err.push('Blocked write to '+new URL(req.url()).pathname)
+    return route.abort()
+  })
   page.on('pageerror',e=>err.push(e.message))
   page.on('response',r=>{if(r.status()>=500)err.push(r.status()+' '+new URL(r.url()).pathname)})
   try{
-    await page.goto(root+'/#/defense?brand='+encodeURIComponent('雷柏')+'&plan=5&mode=lineup')
+    await page.goto(root+'/#/autopilot?brand='+encodeURIComponent('雷柏')+'&plan=5&mode=lineup')
     await $('#login-username').waitFor()
     const cfg=fs.readFileSync(path.join(__dirname,'server/src/main/resources/application.yml'),'utf8')
     const key=process.env.GEO_OPERATOR_PASSWORD || cfg.match(/GEO_OPERATOR_PASSWORD:([^}]+)/)?.[1]
     assert.ok(key)
     assert.equal(new URL(page.url()).origin,root)
-    await $('#login-username').fill('operator')
-    await $('#login-password').fill(key).catch(()=>{throw Error('Local login unavailable')})
-    await $('.login-card button[type=submit]').click()
-    await $('#line-question:enabled').waitFor()
+    await $('#login-username input').fill('operator')
+    await $('#login-password input').fill(key).catch(()=>{throw Error('Local login unavailable')})
+    await $('.login-card md-filled-button').click()
+    await $('#line-question textarea:enabled').waitFor()
     assert.equal(await $('.def-context b').innerText(),'雷柏')
     const current=await $('.def-context small').innerText()
     const interactive=await $('.rg-interactive').count()>0
@@ -52,7 +62,7 @@ async function run(){
         checked++
         const log=JSON.parse(receipt.payload)
         if(!log.decision)continue
-        await page.goto(root+'/#/defense?brand='+encodeURIComponent('雷柏')+'&plan=5&mode=lineup&case='+receipt.id)
+        await page.goto(root+'/#/autopilot?brand='+encodeURIComponent('雷柏')+'&plan=5&mode=lineup&case='+receipt.id)
         const result=$('.rg-final')
         await result.getByText(log.decisionHash,{exact:false}).waitFor()
         assert.equal(await $('.rg-question').innerText(),receipt.question)
@@ -62,10 +72,10 @@ async function run(){
         assert.equal(await $('.rg-choice h1').innerText(),selected?log.arms[selected].product:'暂缓推荐')
         assert.equal(await result.locator('details').count(),selected?1:0)
         if(selected){
-          await result.locator('summary').click()
+          await result.locator('.fold-title').click()
           await result.locator('.rg-answer').waitFor()
-          assert.ok((await result.locator('summary').innerText()).includes(selected==='auto'?'追问后选型':'按首问选型'))
-          await result.locator('summary').click()
+          assert.ok((await result.locator('.fold-title').innerText()).includes(selected==='auto'?'追问后选型':'按首问选型'))
+          await result.locator('.fold-title').click()
         }
         if(!shots.has(receipt.action)){
           shots.add(receipt.action)
@@ -91,15 +101,15 @@ async function run(){
       assert.equal(live.action,'ASK')
       assert.ok(JSON.parse(live.payload).dialogue.token===data.token)
       await $('.rg-pending').filter({hasText:'#'+id+'　'}).first().click()
-      await $('#agent-clarify').waitFor()
+      await $('#agent-clarify textarea').waitFor()
       assert.equal(await $('.rg-question').innerText(),step.question)
       assert.ok(await btn('提交回答').isDisabled())
       await shot('interview')
       await page.reload()
-      await $('#agent-clarify').waitFor()
+      await $('#agent-clarify textarea').waitFor()
       await page.setViewportSize({width:390,height:844})
       await shot('interview-mobile')
-      if(!data.skip)await $('#agent-clarify').fill(data.text)
+      if(!data.skip)await $('#agent-clarify textarea').fill(data.text)
       const submission=page.waitForResponse(r=>r.url()===endpoint+'/reply' && r.request().method()==='POST')
       await btn(data.skip?'跳过剩余追问':'提交回答').click()
       const res=await submission
@@ -129,10 +139,10 @@ async function run(){
       for(const [i,q] of questions.entries()){
         const receipt=path.join(study,'trial-0'+(i+1)+'.json')
         if(fs.existsSync(receipt))continue
-        await $('#line-question:enabled').waitFor()
-        await $('#line-question').fill(q)
+        await $('#line-question textarea:enabled').waitFor()
+        await $('#line-question textarea').fill(q)
         const submitted=page.waitForResponse(r=>r.url().endsWith('/strategy/agent/lineup')&&r.request().method()==='POST')
-        await $('.def-ask button[type=submit]').click()
+        await $('.def-ask md-filled-button[type=submit]').click()
         const response=await submitted
         let row
         if(response.status()===409){
@@ -161,29 +171,29 @@ async function run(){
             if(row.shelfId===shelf.id && JSON.parse(shelf.payload).research)await $('.rg-review').first().waitFor()
             await shot('live-'+row.id)
           }
-          await btn('出题').click()
-          await $('#line-question:enabled').waitFor()
+          await btn('提问').click()
+          await $('#line-question textarea:enabled').waitFor()
         }
       }
       assert.deepEqual(err,[])
       return
     }
     await shot('entry')
-    await $('.rg-catalog summary').click()
-    const size=await $('.rg-catalog button').count()
+    await $('.rg-catalog .fold-title').click()
+    const size=await $('.rg-catalog .rg-pills button').count()
     assert.ok(size>=2)
     await btn('MT750').click()
     assert.match(await $('.rg-catalog article').innerText(),/MT750/)
     assert.equal(new URL(await $('.rg-catalog a').getAttribute('href')).hostname,'www.rapoo.cn')
-    await $('.rg-catalog summary').click()
-    const cross=await $('.rg-web summary').count()>0
+    await $('.rg-catalog .fold-title').click()
+    const cross=await $('.rg-web .fold-title').count()>0
     if(cross){
-      await $('.rg-web summary').click()
+      await $('.rg-web .fold-title').click()
       assert.ok(await $('.rg-web a').count()>0)
-      await $('.rg-web summary').click()
+      await $('.rg-web .fold-title').click()
     }
     const history=async()=>{
-      await btn('历史').click()
+      await btn('历史记录').click()
       await $('.rg-history a').first().waitFor()
       return $('.rg-history a').count()
     }
@@ -195,7 +205,7 @@ async function run(){
       assert.ok(currentId>0)
       await recent.click()
       await $('.rg-needs').waitFor()
-      await $('.rg-needs > summary').click()
+      await $('.rg-needs > .fold-title').click()
       assert.ok(await $('.rg-needs .rg-kind').count()>0)
       await $('.rg-paired').waitFor()
       assert.equal(await $('.rg-paired article').count(),2)
@@ -204,7 +214,7 @@ async function run(){
       assert.equal(await $('.rg-check button').count(),0)
       assert.equal(await $('.rg-arm').count(),2)
       const question=(await $('.rg-question').innerText())+(await $('.exchange .user').allTextContents()).join(' ')
-      for(const quote of await $('.rg-needs > .rg-need div small:first-of-type').allTextContents()){
+      for(const quote of await $('.rg-needs > .fold-content > .rg-need div small:first-of-type').allTextContents()){
         assert.ok(question.includes(quote.match(/「(.+)」/)[1]))
       }
       await shot('requirements-paired')
@@ -227,7 +237,7 @@ async function run(){
           await btn('查看 Agent 如何选型').click()
           await $('.interview .exchange .user').first().waitFor()
           assert.ok(await $('.interview .exchange .prompt').count()>=1)
-          await $('.interview .decision summary').click()
+          await $('.interview .decision .fold-title').click()
           assert.match(await $('.interview .transcript').innerText(),/用户补充/)
           await shot('dialogue-replay')
           await history()
@@ -250,7 +260,7 @@ async function run(){
       if(await record.count()){
         await record.click()
         await $('.rg-review').waitFor()
-        await $('.rg-review summary').click()
+        await $('.rg-review .fold-title').click()
         assert.ok(await $('.rg-review article').count()>0)
         for(const proof of await $('.rg-review article').all()){
           const urls=await proof.locator('a').evaluateAll(xs=>xs.map(a=>new URL(a.href).hostname))
@@ -281,13 +291,13 @@ async function run(){
     assert.ok(await $('.rg-answer').count()<=1)
     await btn('查看 Agent 如何选型').click()
     assert.match(await $('.rg-choice h1').innerText(),/暂不推荐/)
-    await btn('出题').click()
-    await $('#line-question:enabled').waitFor()
+    await btn('提问').click()
+    await $('#line-question textarea:enabled').waitFor()
     assert.equal(await $('.def-context small').innerText(),current)
-    for(const question of ['雷柏无线办公鼠标有哪些值得推荐？',duplicate]){
-      await $('#line-question').fill(question)
+    if(!readOnly)for(const question of ['雷柏无线办公鼠标有哪些值得推荐？',duplicate]){
+      await $('#line-question textarea').fill(question)
       const post=page.waitForResponse(r=>r.url().endsWith('/strategy/agent/lineup')&&r.request().method()==='POST')
-      await $('.def-ask button[type=submit]').click()
+      await $('.def-ask md-filled-button[type=submit]').click()
       assert.equal((await post).status(),409)
       await $('.def-error').waitFor()
       assert.match(await $('.def-error').innerText(),/新题/)
@@ -302,15 +312,15 @@ async function run(){
     await shot('mobile-result')
     await btn('查看 Agent 如何选型').click()
     await shot('mobile-selection')
-    await btn('出题').click()
-    await $('#line-question:enabled').waitFor()
+    await btn('提问').click()
+    await $('#line-question textarea:enabled').waitFor()
     await shot('mobile-entry')
-    await page.getByRole('link',{name:'单型号答辩'}).click()
-    await $('.def-samples').waitFor()
-    await page.getByRole('link',{name:'多型号自主选型'}).click()
-    await $('#line-question:enabled').waitFor()
+    await page.getByRole('link',{name:'多轮学习',exact:true}).click()
+    await $('.learn-start').waitFor()
+    await page.getByRole('link',{name:'多型号选型',exact:true}).click()
+    await $('#line-question textarea:enabled').waitFor()
     assert.deepEqual(err,[])
-    console.log('PASS',current,size,'products',count,'records, 2 refusals, history, desktop/mobile, navigation')
+    console.log('PASS',current,size,'products',count,'records, history, desktop/mobile, navigation',readOnly?'read-only':'2 refusals')
   }catch(e){
     await page.screenshot({path:path.join(folder,'error.png')}).catch(()=>{})
     console.error(err)

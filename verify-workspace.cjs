@@ -6,8 +6,9 @@ try{
 fs.mkdirSync(out,{recursive:true})
 const context=await browser.newContext({viewport:{width:1440,height:925},locale:'zh-CN',colorScheme:'light'});
 const page=await context.newPage();const $=s=>page.locator(s), sleep=ms=>page.waitForTimeout(ms),shot=async(n,fullPage=false)=>{await sleep(300);await page.screenshot({path:path.join(out,n+'.png'),fullPage})}; const errors=[];page.on('pageerror',e=>errors.push(e.message));
+page.on('console',m=>{if(m.type()==='error' && /TypeError|ReferenceError|Unhandled error/.test(m.text()))errors.push(m.text().slice(0,350))})
 const login=async()=>{const key=process.env.GEO_OPERATOR_PASSWORD||fs.readFileSync(path.join(__dirname,'server/src/main/resources/application.yml'),'utf8').match(/GEO_OPERATOR_PASSWORD:([^}]+)/)?.[1];await $('#login-username input').fill('operator');await $('#login-password input').fill(key).catch(()=>{throw Error('failed to fill')}); await $('.login-card md-filled-button').click();await $('.brand-picker').waitFor()};await page.goto(url+'/#/home')
-const pages=['home','agent','autopilot','quick','overview','monitoring','bench','insights','strategy','rewrite','optimization','lab','tasks','writing','distribution','field','attribution','defense']
+const pages=['home','agent','autopilot','quick','overview','monitoring','bench','insights','strategy','rewrite','optimization','lab','tasks','writing','distribution','field','attribution']
 const mutations=[], broken=[]
 async function checkLens(container) {
   const lens = $(container+' .optical-lens canvas')
@@ -146,12 +147,25 @@ if(await $('.autopilot .guide-brief').count())await $('.autopilot .guide-brief a
 if(await $('.learn-start .optical-lens').count())await checkLens('.learn-start')
 console.log('PASS · studio composer, task budget, and optimization workspace')
 await page.mouse.move(0,1)
+assert.equal(await $('a[href*="/defense"]').count(),0)
+// A URL change alone does not prove the new page mounted. Check the actual
+// components after the desktop toolbar is moved and the route changes.
+for (const from of ['monitoring','tasks','writing','rewrite']) {
+  await page.goto(url+'/#/'+from)
+  await page.waitForFunction(r=>document.querySelector('main')?.dataset.page===r,from)
+  await sleep(450)
+  if (from==='monitoring') await $('#page-tools .monitor-actions').waitFor({timeout:3500})
+  await page.goto(url+'/#/autopilot')
+  await $('.autopilot .ask-panel, .autopilot .run-head').first().waitFor({timeout:4000})
+  assert.equal(await $('#page-tools > *').count(),0)
+}
+console.log('PASS · desktop toolbar route changes')
 for(const [width,height,dark] of [[1366,850,false],[1024,768,true],[390,850,true],[320,780,false]]){
   await page.emulateMedia({colorScheme:dark?'dark':'light',reducedMotion:'reduce'})
   await page.setViewportSize({width,height})
   for(const route of pages){
     await page.goto(url+'/#/'+route)
-    await page.waitForFunction(r=>r==='defense' ? document.querySelector('.defense') : document.querySelector('main')?.dataset.page===r,route,{timeout:5000})
+    await page.waitForFunction(r=>document.querySelector('main')?.dataset.page===r,route,{timeout:5000})
     await page.waitForLoadState('domcontentloaded')
     await sleep(340)
     if(route!=='home'){
@@ -162,6 +176,13 @@ for(const [width,height,dark] of [[1366,850,false],[1024,768,true],[390,850,true
       const root=document.documentElement, main=document.querySelector('main')
       const overflow=root.scrollWidth>root.clientWidth+1
       const small=new Set(),fail=new Set(),bad=new Set()
+      for(const input of document.querySelectorAll('.pick-input')){
+        if(!input.offsetWidth)continue
+        const shell=input.closest('.work-select')
+        const trigger=shell.querySelector('.pick-trigger')
+        const name=input.getAttribute('aria-label') || input.id || shell.className
+        if(input.clientWidth<68 || trigger.offsetWidth<44 || trigger.offsetHeight<44)small.add('picker '+name+' '+input.clientWidth+'px')
+      }
       const key=e=>e.tagName+'.'+e.className.toString().trim().split(' ').slice(0,2).join('.')
       const rgb=c=>{
         const parts=c.match(/[.\d]+/g)?.map(Number)||[]
@@ -204,12 +225,30 @@ for(const [width,height,dark] of [[1366,850,false],[1024,768,true],[390,850,true
     if(width===1366&&['home','agent','autopilot','monitoring','overview','strategy','writing','field'].includes(route))
       await page.screenshot({path:path.join(out,'页-'+route+'.png')})
   }
+  await page.goto(url+'/#/autopilot')
+  await $('.autopilot .ask-panel, .autopilot .run-head').first().waitFor()
+  if(await $('#auto-source').count()){
+    for (const mode of ['多轮学习','多型号选型','回退检查','单题探索']) {
+      await $('.optimization-modes a').filter({hasText:mode}).click()
+      await $('.optimization-modes [aria-current=page]').filter({hasText:mode}).waitFor({timeout:4500})
+      await sleep(300)
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,mode+' overflow at '+width)
+      const selector = $('.source-picker .pick-trigger')
+      const size=await selector.boundingBox()
+      assert.ok(size.width>=44 && size.height>=44, 'Small snapshot trigger')
+      assert.ok(await $('#auto-source').evaluate(el=>el.value.length>0 && el.clientWidth>120),'Snapshot must have a readable label')
+      await selector.click()
+      await $('.pick-option').first().waitFor()
+      await page.keyboard.press('Escape')
+      await $('.pick-menu').waitFor({state:'detached'})
+    }
+  }
   console.log('Viewport',width,pages.length,'routes')
 }
 console.log(JSON.stringify({layouts,pairs,undersized,errors,mutations,broken}))
 
 assert.deepEqual({layouts,pairs,undersized,errors,mutations,broken},{layouts:[],pairs:{},undersized:{},errors:[],mutations:[],broken:[]})
-console.log('PASS · 18 routes · four sizes · light/dark · read only')
+console.log('PASS · 17 routes and optimization modes · four sizes · read only')
 // Exercise the shared confirmation dialog in a separate tab. Only read requests
 // may reach the local service. Intercept the billable action inside Playwright.
 const probe=await context.newPage()

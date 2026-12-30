@@ -96,8 +96,8 @@ svg { display: block; }
 
 .chart-wrap { width: 100%; overflow: hidden; }
 .line-chart { width: 100%; height: auto; min-height: 210px; }
-.chart-hover .chart-tip, .chart-hover .chart-guide { opacity: 0; transition: opacity .12s; pointer-events: none; }
-.chart-hover:hover .chart-tip, .chart-hover:hover .chart-guide { opacity: 1; }
+.chart-hover .chart-guide { opacity: 0; transition: opacity .12s; pointer-events: none; }
+.chart-hover:is(:hover,:focus) .chart-guide { opacity: 1; }
 .chart-hover { cursor: crosshair; }
 .chart-legend { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size:.75rem; }

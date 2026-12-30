@@ -6,7 +6,7 @@ import { modal } from '@/ui'
 import { focusDialogField } from '@/ui-kit/focus'
 import Icon from '@/components/Icon.vue'
 
-defineProps({ title: { type: String, required: true }, drawer: Boolean })
+defineProps({ title: { type: String, required: true }, drawer: Boolean, wide: Boolean })
 const emit = defineEmits(['close'])
 
 // The full evidence viewer and search box take over the workspace focus trap.
@@ -20,7 +20,7 @@ function escape(event) {
   <DialogRoot :open="true" @update:open="!$event && emit('close')">
     <DialogPortal>
       <DialogOverlay class="layer-mask" :class="{ 'drawer-mask': drawer }"/>
-      <DialogContent class="dialog-pane content-dialog" :class="{ drawer }" :aria-describedby="undefined"
+      <DialogContent class="dialog-pane content-dialog" :class="{ drawer, wide }" :aria-describedby="undefined"
                      @open-auto-focus="focusDialogField" @escape-key-down="escape">
         <header>
           <DialogTitle>{{ title }}</DialogTitle>
@@ -36,6 +36,7 @@ function escape(event) {
 
 <style scoped>
 .content-dialog{display:flex;flex-direction:column;overflow:hidden}
+.content-dialog.wide{width:min(736px,100vw - 32px)}
 .content-dialog header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 0 24px}
 .content-dialog h2{margin:0;font-size:18px;font-weight:600}
 .content-body{overflow:auto;min-height:0;padding:16px 24px 24px;overscroll-behavior:contain;overflow-wrap:anywhere}

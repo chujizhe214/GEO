@@ -114,7 +114,6 @@ body[data-workspace-theme] .work-frame.desk{
  .desk[data-workspace=tasks]{--bar-height:64px}
  .desk[data-workspace=tasks] .bar-wrap{width:min(1440px,100% - 64px)}
  .desk[data-workspace=writing]{--bar-height:66px}
- .desk[data-workspace=writing] .dock{inset:10px auto 10px 10px;border:1px solid var(--glass-stroke);border-radius:16px}
  .desk[data-workspace=writing] .desk-body{padding-top:10px}
  .desk[data-workspace=writing] .desk-bar{margin:0 10px 0 20px;top:10px;border:1px solid var(--glass-stroke);border-radius:16px}
  .desk[data-workspace=writing] .bar-wrap{min-height:54px}
@@ -245,6 +244,8 @@ body[data-workspace-theme] .work-frame.desk{
  .dock-animated .dock{transition:width var(--dock-timing),padding-inline var(--dock-timing);overflow:clip}
  .dock-animated .desk-body{transition:margin-left var(--dock-timing)}
  .dock-animated #main-nav.dock-links{overflow-x:hidden}
+ /* Keep headings on one line while the rail grows, so scroll anchoring stays put. */
+ .dock-animated .workspace-groups{min-width:max-content}
  .dock-animated .dock :is(.workspace-groups,.brand-picker span,.dock-base span),
  .dock-animated .dock-links>a{animation:reveal-links .18s ease-out .04s backwards}
  .dock :is(.brand-picker,.dock-base .ui-action,.dock-links>a),.desk-search,.module-tabs a{

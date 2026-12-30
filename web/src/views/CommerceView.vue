@@ -78,8 +78,8 @@ const snapshot = () => openModal(ResponseDetailModal, {
         </div>
         <div class="card-body chart-wrap">
           <LineChart :series="[
-            { color: 'var(--ink)', data: [38, 42, 46, 49, 56, 62, 71, 82] },
-            { color: 'var(--subtle)', data: [30, 35, 38, 42, 48, 52, 57, 64] }
+            { name:'商品卡曝光指数', color: 'var(--ink)', data: [38, 42, 46, 49, 56, 62, 71, 82] },
+            { name:'出卡数量指数', color: 'var(--subtle)', data: [30, 35, 38, 42, 48, 52, 57, 64] }
           ]" />
         </div>
       </article>

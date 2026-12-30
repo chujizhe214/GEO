@@ -1,26 +1,30 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { AccordionRoot, AccordionItem, AccordionHeader, AccordionTrigger, AccordionContent } from 'reka-ui'
 import Icon from './Icon.vue'
 
 const props = defineProps({
   groups: { type: Array, required: true },
-  current: Object,
-  expandAll: Boolean,
   labels: { type: Object, required: true },
   destination: { type: Function, required: true }
 })
 defineEmits(['navigate'])
-const keyOf = group => group?.items[0][0]
+const keyOf = group => group.items[0][0]
 const icons = { agent: 'flask', overview: 'barChart', tasks: 'article', field: 'shield' }
-const open = ref([])
-watch([() => keyOf(props.current), () => props.expandAll], ([key, all]) => {
-  open.value = all ? props.groups.map(keyOf) : key ? [key] : []
-}, { immediate: true })
+// Only a group trigger changes this preference. Routes only set the active link.
+const storageKey = 'geo:collapsed-navigation-groups'
+const collapsed = ref((localStorage.getItem(storageKey) || '').split(',').filter(Boolean))
+const open = computed({
+  get: () => props.groups.map(keyOf).filter(key => !collapsed.value.includes(key)),
+  set(keys) {
+    collapsed.value = props.groups.map(keyOf).filter(key => !keys.includes(key))
+    localStorage.setItem(storageKey, collapsed.value.join(','))
+  }
+})
 </script>
 
 <template>
-  <AccordionRoot v-model="open" type="multiple" class="workspace-groups" :class="{'full-list':expandAll}">
+  <AccordionRoot v-model="open" type="multiple" class="workspace-groups">
     <AccordionItem v-for="group in groups" :key="keyOf(group)" :value="keyOf(group)" class="nav-group">
       <AccordionHeader as="h2">
         <AccordionTrigger as-child>
@@ -44,17 +48,14 @@ watch([() => keyOf(props.current), () => props.expandAll], ([key, all]) => {
 .nav-group h2{margin:0;font-size:inherit}
 .nav-trigger,.nav-items a{color:var(--muted);display:flex;width:100%;min-height:34px;align-items:center;gap:8px;text-align:left;padding:6px 12px;font-size:13px;line-height:20px;text-decoration:none;font-weight:450;border-radius:var(--pill);white-space:nowrap}
 .nav-trigger{font-weight:500;padding:7px 10px}
-.nav-trigger[data-state=open]{color:var(--ink);font-weight:600}
-.full-list .nav-trigger[data-state=open]{color:var(--muted);font-weight:500}
-.full-list .nav-trigger[data-state=open]:not(:hover,:focus-visible) .nav-chevron{opacity:0}
-.full-list .nav-group+.nav-group{margin-top:2px}
+.dock .nav-trigger[data-state=open]:not(:hover,:focus-visible) .nav-chevron{opacity:0}
+.nav-group+.nav-group{margin-top:2px}
 .nav-items a{border:1px solid transparent}
 .nav-trigger:hover,.nav-items a:hover{color:var(--primary);background:var(--fill-2)}
 .nav-chevron{margin-left:auto}
 .nav-trigger[data-state=open] .nav-chevron{transform:rotate(90deg)}
 .nav-items a[aria-current]{font-weight:650;color:var(--primary);background:var(--glass-hover);box-shadow:var(--glass-highlight),0 2px 8px #00000010;border-color:var(--glass-stroke)}
 .nav-items a[aria-current]::after{content:"";margin-left:auto;width:6px;height:6px;background:currentColor;border-radius:50%}
-.desk:is([data-workspace=overview],[data-workspace=autopilot],[data-workspace=tasks],[data-workspace=writing]) .nav-items{padding-left:18px}
 .nav-items a:focus-visible,.nav-trigger:focus-visible{outline-offset:-2px}
 .net-drawer .nav-items a,.net-drawer .nav-trigger{min-height:46px;font-size:15px}
 .net-drawer .nav-items a{padding-left:36px}

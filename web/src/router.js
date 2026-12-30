@@ -64,7 +64,7 @@ router.beforeEach(async (to, from) => {
     return from.name === 'home' ? false : { name:'home', replace:true }
   }
   if (state.ready && !routeAllowed(to.name)) return { name: 'home' }
-  if (['autopilot','site'].includes(to.name) && to.query.brand && to.query.brand !== state.brand?.name) {
+  if (['autopilot','site','agent','writing'].includes(to.name) && to.query.brand && to.query.brand !== state.brand?.name) {
     const brand = state.brands.find(b => b.name === to.query.brand)
     // Only resolve a link against this account's workspaces. Never substitute another brand on failure.
     if (!brand) {

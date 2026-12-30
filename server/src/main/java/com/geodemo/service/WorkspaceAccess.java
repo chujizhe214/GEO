@@ -25,6 +25,10 @@ public class WorkspaceAccess {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "账号不可用"));
     }
 
+    public boolean hasReviewer(Long brandId, String author) {
+        return accounts.countOtherMembers(brandId, WorkspaceAccount.Role.OPERATOR, author) > 0;
+    }
+
     public WorkspaceAccount requireBrand(Long brandId) {
         WorkspaceAccount account = account();
         if (brandId == null || !account.brandIds.contains(brandId)) {

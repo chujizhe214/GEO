@@ -4,6 +4,8 @@ import com.geodemo.domain.Article;
 import com.geodemo.repo.ArticleRepository;
 import com.geodemo.repo.AgentLogRepository;
 import com.geodemo.service.AgentService;
+import com.geodemo.service.StudioDrafts;
+import com.geodemo.service.ManuscriptAssistant;
 import com.geodemo.service.WorkspaceAccess;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,9 +35,13 @@ public class ArticleController {
     private final AgentLogRepository agentLogs;
     private final AgentService agent;
     private final WorkspaceAccess access;
+    private final StudioDrafts drafts;
+    private final ManuscriptAssistant assistant;
 
     public ArticleController(ArticleRepository articles, AgentLogRepository agentLogs, AgentService agent,
-                             WorkspaceAccess access) {
+                             WorkspaceAccess access, StudioDrafts drafts, ManuscriptAssistant assistant) {
+        this.assistant = assistant;
+        this.drafts = drafts;
         this.articles = articles;
         this.agentLogs = agentLogs;
         this.agent = agent;
@@ -45,6 +51,7 @@ public class ArticleController {
     public record Create(Long brandId, String title, Long agentLogId) { }
     public record Update(Long brandId, Long id, String title, String content, String updatedAt) { }
     public record Submit(Long brandId, String updatedAt) { }
+    public record RevisionRequest(Long brandId, String updatedAt, String title, String content, String instruction) { }
     public record Review(Long brandId, Boolean approved, String note, String updatedAt) { }
 
     @GetMapping("/{id}/evidence")
@@ -85,15 +92,60 @@ public class ArticleController {
     @PutMapping
     @Transactional
     public Article save(@RequestBody Update request) {
-        access.requireBrand(request.brandId());
+        var user = access.requireBrand(request.brandId());
         var article = load(request.id(), request.brandId(), request.updatedAt());
+        StudioDrafts.requireAuthor(user, article);
         requireStatus(DRAFT.equals(article.status) || RETURNED.equals(article.status), "当前稿件状态不可编辑");
-        article.title = title(request.title());
-        article.content = request.content() == null ? "" : request.content().strip();
+        var heading = title(request.title());
+        var content = request.content() == null ? "" : request.content().strip();
+        if (heading.equals(article.title) && content.equals(article.content)) return article;
+        article.title = heading;
+        article.content = content;
         if (article.content.length() > 8000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "稿件正文最多 8000 字");
         }
         article.contentFormat = "text";
+        drafts.edited(article);
+        touch(article);
+        return article;
+    }
+
+    @PostMapping("/{id}/revise")
+    public ManuscriptAssistant.Revision revise(@PathVariable Long id, @RequestBody RevisionRequest request) {
+        var user = access.requireBrand(request.brandId());
+        var article = drafts.forAssistant(id, request.brandId(), user, request.updatedAt());
+        return assistant.propose(article, request.title(), request.content(), request.instruction());
+    }
+
+    @PostMapping("/{id}/check")
+    public Article check(@PathVariable Long id, @RequestBody Submit request) {
+        var user = access.requireBrand(request.brandId());
+        var article = drafts.forAssistant(id, request.brandId(), user, request.updatedAt());
+        var result = assistant.check(article);
+        return drafts.finishCheck(id, request.brandId(), user, request.updatedAt(), result);
+    }
+
+    public record ReviewAvailability(boolean available) { }
+
+    @GetMapping("/{id}/reviewers")
+    public ReviewAvailability reviewers(@PathVariable Long id, @RequestParam Long brandId) {
+        var user = access.requireBrand(brandId);
+        var article = articles.findByIdAndBrandId(id, brandId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "稿件不存在"));
+        StudioDrafts.requireAuthor(user, article);
+        return new ReviewAvailability(access.hasReviewer(brandId, article.createdBy));
+    }
+
+    @PostMapping("/{id}/withdraw")
+    @Transactional
+    public Article withdraw(@PathVariable Long id, @RequestBody Submit request) {
+        var user = access.requireBrand(request.brandId());
+        var article = load(id, request.brandId(), request.updatedAt());
+        if (article.studioRunId == null || !user.username.equals(article.createdBy))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "只可撤回自己创建的 Agent 稿件");
+        requireStatus(PENDING.equals(article.status), "只能撤回尚未审核的稿件");
+        article.status = DRAFT;
+        article.submittedAt = null;
         touch(article);
         return article;
     }
@@ -101,10 +153,12 @@ public class ArticleController {
     @PostMapping("/{id}/submit")
     @Transactional
     public Article submit(@PathVariable Long id, @RequestBody Submit request) {
-        access.requireBrand(request.brandId());
+        var user = access.requireBrand(request.brandId());
         var article = load(id, request.brandId(), request.updatedAt());
+        StudioDrafts.requireAuthor(user, article);
         requireStatus(DRAFT.equals(article.status) || RETURNED.equals(article.status), "只有草稿或退回稿件可以送审");
         requireStatus(article.content != null && !article.content.isBlank(), "请填写并保存正文后送审");
+        drafts.requireSubmittable(article);
         article.status = PENDING;
         article.submittedAt = Instant.now();
         article.reviewedAt = null;

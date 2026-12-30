@@ -16,7 +16,8 @@ export default defineComponent({
       const kind = props.variant || (names.includes('button')
         ? names.includes('primary') || names.includes('dark') ? 'filled' : names.includes('soft') || names.includes('danger-soft') ? 'filled-tonal' : 'outlined'
         : 'custom')
-      const common = { ...attrs, type:props.type, ref:action, 'data-hint':props.title }
+      const hint = props.title || attrs['data-hint'] || (kind === 'icon' ? attrs['aria-label'] : undefined)
+      const common = { ...attrs, type:props.type, ref:action, 'data-hint':hint }
       if (kind === 'custom') {
         return h(Primitive,mergeProps(common, { as:'button', class:'ui-action' }),{
           default:()=>[...(slots.default?.() || []), h('md-ripple',{disabled:attrs.disabled})]

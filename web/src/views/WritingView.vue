@@ -1,12 +1,13 @@
 <script setup>
 import { confirmAction } from '@/lib/confirm'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
-  articleEvidence, canEdit, canOperate, knowledgeLibrary, openBrand, saveArticle, state, submitArticle
+  articleEvidence, canEdit, canEditArticle, canOperate, canWithdrawArticle, checkStudioArticle, withdrawArticle, knowledgeLibrary, openBrand, saveArticle, state, submitArticle
 } from '@/store'
 import { apiCall } from '@/api'
 import { openModal, toast } from '@/ui'
+import { downloadArticle, confirmSubmission } from '@/lib/manuscript'
 import ContentDialog from './ContentDialog.vue'
 import Tabs from '@/components/Tabs.vue'
 import Icon from '@/components/Icon.vue'
@@ -16,7 +17,7 @@ import ArticleEvidenceModal from '@/components/modals/ArticleEvidenceModal.vue'
 import SimpleInfoModal from '@/components/modals/SimpleInfoModal.vue'
 import KnowledgeModal from '@/components/modals/KnowledgeModal.vue'
 
-const router = useRouter()
+const router = useRouter(), route = useRoute()
 const TABS = ['稿件工作台', '品牌资料库']
 const desktop = window.matchMedia('(min-width: 1280px)')
 const inHeader = ref(desktop.matches)
@@ -42,6 +43,16 @@ watch(manuscript, (el, _, onCleanup) => {
 const titleRows = computed(() => Math.max(1, Math.ceil([...title.value].length / titleColumns.value)))
 
 const doc = computed(() => state.documents[state.selectedDoc])
+watch(() => route.query.article, id => {
+  if (!id) return
+  const index = state.documents.findIndex(item => item.id === Number(id))
+  state.writingTab = TABS[0]
+  if (index < 0) {
+    toast('在当前品牌中找不到该稿件', 'error')
+    return
+  }
+  selectDoc(index)
+}, { immediate:true })
 
 function syncDraft() {
   title.value = doc.value?.title || ''
@@ -50,7 +61,19 @@ function syncDraft() {
 
 watch(() => [state.selectedDoc, state.documents], syncDraft, { immediate: true, deep: true })
 
-const editable = computed(() => canEdit() && ['草稿', '已退回'].includes(doc.value?.status))
+const editable = computed(() => canEditArticle(doc.value))
+const dirty = computed(() => title.value !== doc.value?.title || content.value !== doc.value?.body)
+async function recheck() {
+  if (busy.value || dirty.value || !editable.value) return
+  const item = doc.value
+  if (!await confirmAction('重新核稿？', '已保存的正文和引用将发送给 DeepSeek，使用 1 次付费调用。核稿后仍需单独送审。', '开始核稿') || item !== doc.value) return
+  busy.value = true
+  try {
+    const checked = await checkStudioArticle(item)
+    if (checked.studioCheck === '已核稿') toast('核稿通过，可提交审核')
+  } catch (err) { toast(err.message, 'error') }
+  finally { busy.value = false }
+}
 
 const trail = computed(() => {
   const item = doc.value
@@ -92,6 +115,9 @@ async function publishLocal() {
 
 function selectDoc(index) {
   state.selectedDoc = index
+  if (route.query.article && Number(route.query.article) !== doc.value?.id) {
+    router.replace({ name:'writing', query:{ brand:state.brand.name, article:doc.value?.id } })
+  }
   state.verified = false
 }
 
@@ -105,7 +131,7 @@ async function save() {
   busy.value = true
   try {
     const saved = await saveArticle(doc.value, title.value, content.value)
-    if (saved) syncDraft()
+    if (saved) { syncDraft(); if (!state.demo) toast('草稿已保存') }
   } catch (error) {
     toast(error.message, 'error')
   } finally {
@@ -114,9 +140,12 @@ async function save() {
 }
 
 async function submit() {
-  if (busy.value) return
+  if (busy.value || !editable.value) return
+  if (!title.value.trim() || !content.value.trim()) return toast('请填写稿件标题和正文', 'error')
+  const draft = doc.value
   busy.value = true
   try {
+    if (!await confirmSubmission(draft, title.value, dirty.value) || draft !== doc.value) return
     await submitArticle(doc.value, title.value, content.value)
     syncDraft()
   } catch (error) {
@@ -126,15 +155,24 @@ async function submit() {
   }
 }
 
+async function withdraw() {
+  if (busy.value) return
+  busy.value = true
+  try { await withdrawArticle(doc.value) }
+  catch (error) { toast(error.message, 'error') }
+  finally { busy.value = false }
+}
+
 const evidence = ref([])
 const loadingEvidence = ref(false)
 const evidenceError = ref('')
-watch(() => state.writingTab === TABS[0] && doc.value?.agentLogId ? doc.value.id : null, async (id, _, onCleanup) => {
+watch(() => state.writingTab === TABS[0] && doc.value?.agentLogId ? doc.value.id + '/' + doc.value.updatedAt : null, async (version, _, onCleanup) => {
   // Switching drafts must also discard any late response for the previous draft.
   let current = true
   onCleanup(() => { current = false })
   evidence.value = []
   evidenceError.value = ''
+  const id = version && doc.value.id
   loadingEvidence.value = !!id
   if (!id) return
   try {
@@ -243,7 +281,7 @@ loadLibrary()
 
     <div v-if="!doc" class="writer-blank">
       <h2>还没有稿件</h2>
-      <p>{{ canEdit() ? '新建稿件，或从优化任务选择证据起草。' : '编辑送审后，可在这里核对依据并审核稿件。' }}</p>
+      <p>{{ canEdit() ? '新建稿件，或从优化任务选择证据起草。' : '研究工作台的 Agent 稿件会自动保存到这里。' }}</p>
       <RouterLink class="button" to="/tasks">查看优化任务<Icon name="arrow"/></RouterLink>
     </div>
     <div v-else class="editor-panel">
@@ -253,14 +291,18 @@ loadLibrary()
           <UiAction class="inspect" aria-haspopup="dialog" @click="panel='稿件依据'">
             稿件依据 <b>{{ loadingEvidence ? '…' : evidenceError ? '!' : evidence.length }}</b>
           </UiAction>
+          <UiAction class="inspect" :disabled="!content.trim()" @click="downloadArticle(title,content)"><Icon name="download" :size="15"/>下载</UiAction>
           <UiAction class="inspect" :class="{returned:doc.status==='已退回'}" aria-haspopup="dialog" @click="panel='审核意见'">审核意见</UiAction>
         </div>
         <template v-if="editable">
           <UiAction class="button small" :disabled="busy" @click="save">保存草稿</UiAction>
-          <UiAction class="button small primary" :disabled="busy" @click="submit">提交审核</UiAction>
+          <UiAction v-if="doc.studioCheck === '待核对'" class="button small primary" :disabled="busy || dirty" @click="recheck">重新核稿</UiAction>
+          <UiAction v-else class="button small primary" :disabled="busy" @click="submit">提交审核</UiAction>
         </template>
-        <UiAction v-else-if="canOperate() && doc.status === '待审核'" class="button small primary"
+        <UiAction v-else-if="canOperate() && doc.status === '待审核' && doc.createdBy !== state.user?.username" class="button small primary"
                   @click="openModal(ReviewModal, { doc })">审核稿件</UiAction>
+        <UiAction v-else-if="canWithdrawArticle(doc)" class="button small" :disabled="busy" @click="withdraw">撤回送审</UiAction>
+        <span v-else-if="doc.status === '待审核'">等待他人审核</span>
         <template v-else-if="canOperate() && doc.status === '已通过'">
           <UiAction class="button small" :disabled="busy" @click="publishLocal">发布到本机</UiAction>
           <UiAction v-if="state.channels.length" class="button small primary" @click="chooseChannels">选择外部渠道</UiAction>
@@ -268,10 +310,17 @@ loadLibrary()
       </div>
 
       <section ref="manuscript" :key="doc.id" class="manuscript" aria-label="稿件工作台">
+        <small v-if="doc.studioRunId" class="studio-trail">
+          <RouterLink v-if="doc.createdBy === state.user?.username" :to="{name:'agent',query:{brand:state.brand.name,run:doc.studioRunId}}">查看研究任务 #{{ doc.studioRunId }} ↗</RouterLink>
+          <span v-else>研究任务 #{{ doc.studioRunId }}</span>
+          <span v-if="doc.studioCheck==='待核对'">待核对 · {{ doc.studioNote || '请检查正文引用，保存修改后重新核稿。' }}</span>
+          <span v-else-if="dirty || doc.studioCheck==='已修改'">已修改 · 请核对当前正文与引用</span>
+          <span v-else>{{ doc.studioCheck }}</span>
+        </small>
         <template v-if="editable">
-          <UiField id="editor-title" aria-label="稿件标题" placeholder="输入稿件标题" multiline :rows="titleRows" maxlength="150"
+          <UiField id="editor-title" :disabled="busy" aria-label="稿件标题" placeholder="输入稿件标题" multiline :rows="titleRows" maxlength="150"
                    :model-value="title" @update:model-value="title=$event.replace(/[\r\n]+/g, ' ')" @keydown.enter="!$event.isComposing && $event.preventDefault()" required/>
-          <UiField id="editor-content" multiline aria-label="稿件正文" placeholder="输入稿件正文" v-model="content" maxlength="8000" rows="16"/>
+          <UiField id="editor-content" :disabled="busy" multiline aria-label="稿件正文" placeholder="输入稿件正文" v-model="content" maxlength="8000" rows="16"/>
         </template>
         <template v-else>
           <h2>{{ title || '未命名稿件' }}</h2>
@@ -360,6 +409,9 @@ loadLibrary()
 .writer .status-pill.neutral{background:var(--bg-grouped)}
 .draft-switch{display:none}
 .writer-actions{flex-wrap:wrap;padding:12px 24px;background:color-mix(in srgb,var(--surface) 40%,transparent)}
+.studio-trail{display:flex;flex-wrap:wrap;gap:5px 14px;color:var(--muted);font-size:13px;line-height:1.65;margin-bottom:16px}
+.studio-trail a{color:var(--ink);text-decoration:none}
+.studio-trail a:hover{text-decoration:underline}
 .draft-state{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-right:auto}
 .writer-actions .material-action{--md-filled-button-leading-space:16px;--md-filled-button-trailing-space:16px;--md-outlined-button-leading-space:17px;--md-outlined-button-trailing-space:17px;--md-filled-button-label-text-size:13px;--md-outlined-button-label-text-size:13px}
 .writer-actions .inspect{display:inline-flex;align-items:center;background:var(--glass-panel);gap:6px;color:var(--muted);padding:4px 12px;font:500 12px/16px var(--font);border-radius:999px;border:1px solid var(--glass-stroke);box-shadow:0 1px 3px rgb(0 0 0 / 6%)}

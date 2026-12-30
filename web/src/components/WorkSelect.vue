@@ -41,7 +41,7 @@ function options(nodes) {
       <ComboboxAnchor class="pick-anchor" :class="{active:open}">
         <ComboboxInput :id="id" :aria-label="ariaLabel" :readonly="!searchable" class="pick-input" :placeholder="placeholder"
           :display-value="val=>items.find(item=>item.value===val)?.text || ''"
-          :title="items.find(item=>item.value===selected)?.text || placeholder"
+          :data-hint="open ? undefined : items.find(item=>item.value===selected)?.text || placeholder"
           @click="openOptions" @focus="searchable && $event.currentTarget.select()" @keydown.enter.stop />
         <ComboboxTrigger class="pick-trigger" aria-label="展开选项"><Icon name="down" :size="15"/></ComboboxTrigger>
       </ComboboxAnchor>

@@ -1,0 +1,1 @@
+import{_ as a,i as t}from"./index-7A6h5oDR.js";import{o as s,e as n,E as r,v as o,u as c,J as _}from"./primitives-D8ngFVaO.js";const i={class:"signature"},u={__name:"AgentSignature",setup(l){return(e,p)=>(s(),n("div",i,[r("b",null,o(c(t)),1),_(e.$slots,"default",{},void 0,!0)]))}},f=a(u,[["__scopeId","data-v-a3c4a753"]]);export{f as A};

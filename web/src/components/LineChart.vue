@@ -22,7 +22,7 @@ const pw = W - L - R
 const ph = H - T - B
 const gradientId = `chart-${++sequence}`
 
-const xOf = index => L + pw * index / (props.labels.length - 1)
+const xOf = index => L + pw * (props.labels.length > 1 ? index / (props.labels.length - 1) : 0.5)
 const yOf = value => T + ph - (value / props.max) * ph
 
 const gridLines = computed(() => Array.from({ length: 5 }, (_, index) => ({
@@ -47,18 +47,14 @@ const lines = computed(() => props.series.map((item, seriesIndex) => {
 
 const zones = computed(() => props.labels.map((label, index) => {
   const x = xOf(index)
-  const step = props.labels.length > 1 ? pw / (props.labels.length - 1) : 0
+  const step = pw / Math.max(1, props.labels.length - 1)
   const half = step / 2
-  const tipW = 86
   return {
     label,
     x,
     x0: Math.max(L, x - half),
     x1: Math.min(W - R, x + half),
-    tipW,
-    tipX: Math.min(Math.max(x - tipW / 2, L), W - R - tipW),
-    tipH: 20 + props.series.length * 14,
-    values: props.series.map(item => item.data[index])
+    hint: [label, ...props.series.map(item => item.name + ' ' + item.data[index])].join('\n')
   }
 }))
 </script>
@@ -86,18 +82,11 @@ const zones = computed(() => props.labels.map((label, index) => {
               fill="var(--surface)" :stroke="line.color" stroke-width="2" />
     </g>
 
-    <g v-for="zone in zones" :key="`zone-${zone.label}`" class="chart-hover">
+    <g v-for="zone in zones" :key="`zone-${zone.label}`" class="chart-hover" tabindex="0"
+       :aria-label="zone.hint" :data-hint="zone.hint" data-hint-plot>
       <rect :x="zone.x0" :y="T" :width="zone.x1 - zone.x0" :height="ph" fill="transparent" />
       <line class="chart-guide" :x1="zone.x" :y1="T" :x2="zone.x" :y2="T + ph"
             stroke="#9aa0a6" stroke-width="1" stroke-dasharray="3 3" />
-      <g class="chart-tip">
-        <rect :x="zone.tipX" :y="T + 2" :width="zone.tipW" :height="zone.tipH" rx="6" fill="var(--surface)" stroke="var(--border)" />
-        <text :x="zone.tipX + 10" :y="T + 16" font-size="11" fill="var(--muted)">{{ zone.label }}</text>
-        <g v-for="(value, seriesIndex) in zone.values" :key="seriesIndex">
-          <circle :cx="zone.tipX + 13" :cy="T + 26.5 + seriesIndex * 14" r="2.5" :fill="series[seriesIndex].color" />
-          <text :x="zone.tipX + 20" :y="T + 29 + seriesIndex * 14" font-size="11" fill="var(--ink)">{{ value }}</text>
-        </g>
-      </g>
     </g>
   </svg>
 </template>

@@ -35,15 +35,13 @@ const coords = computed(() => series.value.map(d => d.x + ',' + d.y).join(' '))
         <polygon :points="'0,100 '+coords+' 100,100'" :fill="'url(#'+ink+')'" v-if="points.length>1"/>
         <polyline :points="coords" fill="none" vector-effect="non-scaling-stroke" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"/>
       </svg>
-      <div v-for="(d,i) in series" :key="d.date" class="column" tabindex="0"
+      <div v-for="d in series" :key="d.date" class="column" tabindex="0" data-hint-plot
+           :data-hint="d.date+'\n问题提及率 '+d.mentionRate+'%\n回答量 '+d.sampleSize+' 条'"
            :style="{left:d.x+'%',width:'min(36px,'+(60/points.length)+'%)','--top':d.y+'%'}"
            :aria-label="d.date+' 问题提及率 '+d.mentionRate+'%，回答 '+d.sampleSize+' 条'">
         <i :class="volume?'bar':'spot'"/>
         <strong v-if="d.label">{{format(d.value)}}</strong>
         <div v-if="d.label" class="tick">{{d.date.slice(5).replace('-', '/')}}</div>
-        <div class="readout" :class="{left:d.x<30,right:d.x>70}">
-          {{d.date}}<br>问题提及率 {{d.mentionRate}}%<br>回答量 {{d.sampleSize}} 条
-        </div>
       </div>
     </div>
     <div class="card-body" v-else>所选时段内没有采样记录。</div>
@@ -66,9 +64,7 @@ const coords = computed(() => series.value.map(d => d.x + ',' + d.y).join(' '))
 .column strong,.tick{position:absolute;left:50%;white-space:nowrap;transform:translateX(-50%)}
 .column strong{bottom:calc(100% - var(--top) + 12px);font-weight:600;color:var(--ink);font-size:12px}
 .tick{top:calc(100% + 13px);color:var(--muted)}
-.readout{position:absolute;top:26%;left:50%;padding:9px 13px;line-height:1.8;color:var(--surface);background:var(--ink);border-radius:7px;white-space:nowrap;pointer-events:none;display:none;transform:translateX(-50%);box-shadow:var(--shadow-lg)}
-.readout.left{transform:none}.readout.right{transform:translateX(-100%)}
-.column:is(:hover,:focus){z-index:3}.column:is(:hover,:focus) .readout{display:block}
+.column:is(:hover,:focus){z-index:3}
 .column:is(:hover,:focus) i{box-shadow:0 0 0 6px #17181b16}
 @media(max-height:800px) and (min-width:976px){.plot{min-height:116px;margin-top:37px;margin-bottom:46px}}
 @media(max-width:600px){.plot{margin-left:62px;margin-right:35px;font-size:11px}.column strong{font-size:11px}.trend-toggle button{padding:5px 7px}.card-header{flex-direction:row;align-items:start;gap:5px}.card-subtitle{font-size:11px}}

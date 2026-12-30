@@ -25,4 +25,6 @@ public class AgentRun {
     @Column(columnDefinition="text") public String decision;
     public Long questionId;
     public Long articleId;
+    @Transient public String saveError;
+    @Transient public Article article;
 }

@@ -3,7 +3,7 @@ import { confirmAction } from '@/lib/confirm'
 import { computed, nextTick, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { apiCall } from '@/api'
-import { canEdit, canOperate, openBrand, runCollect, state } from '@/store'
+import { canEdit, canOperate, replaceDocument, runCollect, state } from '@/store'
 import { toast, openModal } from '@/ui'
 import MonitorConfigModal from '@/components/modals/MonitorConfigModal.vue'
 import { displayTime } from '@/lib/format'
@@ -11,10 +11,18 @@ import Icon from '@/components/Icon.vue'
 import ResearchSources from '@/components/ResearchSources.vue'
 import AgentSignature from '@/components/AgentSignature.vue'
 import AgentReply from '@/components/AgentReply.vue'
+import StudioArticleCard from '@/components/StudioArticleCard.vue'
+import ContentDialog from './ContentDialog.vue'
+import { referenceKeys } from '@/lib/manuscript'
 
 const router = useRouter(), route = useRoute()
 const brandId = state.brand.id
 const autonomy = ref(true)
+const showOptions = ref(false)
+const optionHelp = {
+  autonomy: '让 Agent 选一道题时，它会对比监测数据并说明选题理由。指定题号或询问品牌整体表现时，按你给的范围分析。',
+  writing: '开启后，Agent 会查资料、写文章并核对引用。草稿自动保存到「循证写作」，不会自动发布。关闭时只做研究。'
+}
 const loading = ref(true)
 const requestBox = ref(null)
 const recordsList = ref(null)
@@ -74,7 +82,7 @@ const previous = computed(() => {
 const answering = computed(() => !!current.value && !current.value.finishedAt)
 const revealing = computed(() => animating.value != null && animating.value === current.value?.id)
 const continuing = computed(() => current.value?.status === '已完成')
-const hasAnnex = computed(() => studies.value.length || terms.value.length || gaps.value.length || draft.value || Object.keys(evidence.value).length)
+const hasAnnex = computed(() => overview.value || site.value || studies.value.length || terms.value.length || gaps.value.length || current.value?.draft || Object.keys(evidence.value).length)
 function trackPosition() {
   const box = conversation.value
   if (box) pinned.value = box.scrollHeight - box.clientHeight - box.scrollTop < 54
@@ -115,9 +123,14 @@ const comparisons = computed(() => JSON.parse(current.value?.comparisons || '[]'
 const rankText = x => !x.mentioned ? '未提及' : x.rank ? '第 ' + x.rank + ' 位' : '已提及，未列位次'
 const steps = computed(() => JSON.parse(current.value?.trace || '[]'))
 const evidence = computed(() => JSON.parse(current.value?.evidence || '{}'))
-const draft = computed(() => JSON.parse(current.value?.draft || 'null'))
-const eligible = computed(() => tasks.value.filter(t => !t.articleId && t.questionId === current.value?.questionId
-  && draft.value?.refs.every(k => !k.startsWith('A') || t.responseIds.includes(Number(k.slice(1))))))
+const manuscript = computed(() => state.documents.find(d => d.id === current.value?.articleId))
+const eligible = computed(() => {
+  const doc = manuscript.value
+  if (!doc || tasks.value.some(t => t.articleId === doc.id)) return []
+  const refs = referenceKeys(doc.body).filter(k => k.startsWith('A'))
+  return tasks.value.filter(t => !t.articleId && t.questionId === current.value?.questionId
+    && refs.every(k => t.responseIds.includes(Number(k.slice(1)))))
+})
 const decision = computed(() => JSON.parse(current.value?.decision || 'null'))
 const actions = { COLLECT:'补充同题监测', OPTIMIZE:'运行多轮优化', REVIEW:'查看多轮结果', DRAFT:'创建选题任务', FOLLOW:'跟进任务', OBSERVE:'查看样本' }
 function followDecision(d) {
@@ -127,7 +140,10 @@ function followDecision(d) {
     router.push({ name:'tasks', query:{question:d.questionId} })
   } else router.push({ name:'bench', query:{question:d.questionId} })
 }
-const gaps = computed(() => steps.value.find(step => step.name === 'scan_gaps' && step.ok)?.result || [])
+const scan = computed(() => steps.value.find(step => step.name === 'scan_gaps' && step.ok))
+const overview = computed(() => scan.value?.args?.overview)
+const gaps = computed(() => scan.value?.result || [])
+const site = computed(() => steps.value.find(step => step.name === 'read_site' && step.ok)?.result)
 const fields = computed(() => steps.value.filter(step => step.name === 'read_field' && step.ok).map(t=>t.result))
 const rewrites = computed(() => steps.value.filter(step => step.name === 'read_rewrites' && step.ok).map(s=>s.result))
 const controls = r => (r.trials || []).filter(t=>t.kind==='对照题' && t.scores.length===3)
@@ -141,7 +157,7 @@ const terms = computed(() => {
   const all = steps.value.filter(x => x.ok && x.name === 'check_terms').flatMap(x => x.result)
   return [...new Map(all.map(row => [row.term, row])).values()]
 })
-const names = { read_field:'核对公网实验',  read_rewrites:'复核改稿与推荐位次', compare_modes:'比较同批平台', choose_question:'选择优先问题', read_iterations:'检查各轮反馈', check_terms:'核对关键词', audit_results:'复盘校对', scan_gaps:'诊断问题与竞品', inspect_answers:'核对原始回答', search_library:'检索相关资料', review_pipeline:'查看任务与发布', read_experiments:'复盘对照实验', compose_article:'委托编辑写稿', fact_check:'独立核稿' }
+const names = { read_site:'核对产品站与复测', read_field:'核对公网实验',  read_rewrites:'复核改稿与推荐位次', compare_modes:'比较同批平台', choose_question:'选择优先问题', read_iterations:'检查各轮反馈', check_terms:'核对关键词', audit_results:'复盘校对', scan_gaps:'诊断问题与竞品', inspect_answers:'核对原始回答', search_library:'检索相关资料', review_pipeline:'查看任务与发布', read_experiments:'复盘对照实验', compose_article:'委托编辑写稿', fact_check:'独立核稿' }
 const presets = [
   ['发现缺口', '对比近 30 天的问题和竞品，核对需求词，选出最需优化的一个问题。查看原文和相关资料，哪些需求词缺少证据？给一个可以验证的改稿方向。'],
   ['循证写稿', '针对当前提及较少的一个监测问题，比较原始回答、检索相关资料，写一篇带证据编号的消费观察稿，并交叉核对。'],
@@ -155,6 +171,8 @@ const describe = step => {
   if (step.name === 'compose_article') return result.title
   if (step.name === 'compare_modes') return result.options.length + ' 个候选 · ' + result.rationale
   if (step.name === 'choose_question') return 'Q' + result.questionId + ' · ' + actions[result.action]
+  if (step.name === 'read_site') return '产品站 #' + result.experiment + ' · 复测 ' + result.after + ' 条 · 直接引用 ' + result.cited + ' 条'
+  if (step.name === 'scan_gaps' && step.args?.overview) return '近 30 天 · ' + step.args.overview.questions + ' 个问题 · ' + step.args.overview.samples + ' 条有效回答'
   if (step.name === 'read_field') return '公网验证 #' + result.studyId
   if (step.name === 'read_rewrites') return '循证改写 #' + result.study + ' · ' + result.status
   if (step.name === 'read_iterations') return result.length + ' 组多轮优化实验'
@@ -195,7 +213,7 @@ function choose(id) {
     if (box && report.value) {
       // On phones, history moves from below the templates to above the conversation.
       window.scrollTo({ top:0, behavior:'instant' })
-      const reply = report.value.querySelector('.reply-body')
+      const reply = report.value.querySelector('.reply-body, .article-card')
       // On a narrow screen, leave a few lines of the answer in view even if
       // the question is long enough to fill the conversation by itself.
       const lead = reply ? reply.getBoundingClientRect().top - report.value.getBoundingClientRect().top : 0
@@ -219,9 +237,11 @@ let stopped = false
 let sequence = 0
 async function reload() {
   const mark = ++sequence
-  const list = await apiCall('/api/studio?brandId=' + brandId)
+  const pinnedId = Number(route.query.run)
+  const list = await apiCall('/api/studio?brandId=' + brandId + (Number.isSafeInteger(pinnedId) && pinnedId > 0 ? '&runId=' + pinnedId : ''))
   if (mark !== sequence || stopped) return
   const before = current.value
+  for (const turn of list) if (turn.article) replaceDocument(turn.article)
   runs.value = list
   if (pending.value) {
     if (current.value.id) focus.value = current.value.id
@@ -234,7 +254,7 @@ async function reload() {
   } else if (!current.value) {
     focus.value = 0
   } else if (!before?.finishedAt) {
-    if (current.value.finishedAt) animating.value = current.value.id
+    if (current.value.finishedAt && !current.value.draft) animating.value = current.value.id
     scrollEnd()
   }
   nextTick(locateCurrent)
@@ -293,10 +313,11 @@ async function execute() {
   try {
     const turn = await apiCall('/api/studio', { method:'POST', body:JSON.stringify(body) })
     if (stopped) return
+    if (turn.article) replaceDocument(turn.article)
     runs.value = [turn, ...runs.value.filter(r => r.id !== turn.id)].slice(0,16)
     pending.value = null
     focus.value = turn.id
-    animating.value = turn.id
+    animating.value = turn.draft ? null : turn.id
     parent.value = null
     writing.value = false
     if (eligible.value.some(t => t.id === Number(route.query.task))) taskId.value = Number(route.query.task)
@@ -326,18 +347,23 @@ async function perform(action) {
   try { await action() } catch (e) { error.value = e.message; toast(e.message,'error') }
   finally { busy.value = false }
 }
-async function saveDraft() {
-  let articleId = current.value.articleId
-  if (!articleId) {
-    const a = await apiCall('/api/studio/' + current.value.id + '/draft', {
-      method: 'POST', body: JSON.stringify({ brandId, taskId: taskId.value })
-    })
-    articleId = a.id
-  }
-  if (state.brand.id !== brandId) return
-  await openBrand(state.brand)
-  state.selectedDoc = Math.max(0, state.documents.findIndex(d => d.id === articleId))
-  await router.push('/writing')
+function stored(article, run) {
+  if (stopped || article.brandId !== brandId) return
+  replaceDocument(article)
+  const item = runs.value.find(t => t.id === run.id)
+  if (item) Object.assign(item, { articleId:article.id, saveError:null, article })
+}
+async function linkTask() {
+  const run = current.value
+  const task = eligible.value.find(t => t.id === taskId.value)
+  if (!task) return
+  const article = await apiCall('/api/studio/' + run.id + '/draft', {
+    method:'POST', body:JSON.stringify({ brandId, taskId:task.id })
+  })
+  stored(article, run)
+  task.articleId = article.id
+  taskId.value = null
+  toast('已关联优化任务 #' + task.id)
 }
 async function assign(questionId) {
   if (!await confirmAction('将问题交给编辑？', '将该问题近 30 天的成功回答锁定到优化任务，交给编辑处理？', '创建任务')) return
@@ -356,9 +382,10 @@ async function assign(questionId) {
           <article v-for="turn in previous" :key="turn.id" class="past-turn">
             <div class="bubble">{{ turn.prompt }}</div>
             <AgentSignature/>
-            <AgentReply :text="turn.reply"/>
+            <StudioArticleCard v-if="turn.draft" :run="turn" @stored="stored"/>
+            <AgentReply v-else :text="turn.reply"/>
             <div class="reply-tools">
-              <UiAction class="note-action" type="button" @click="copyReply(turn.reply)"><Icon name="copy"/>复制</UiAction>
+              <UiAction v-if="!turn.draft" class="note-action" type="button" @click="copyReply(turn.reply)"><Icon name="copy"/>复制</UiAction>
               <UiAction class="note-action" type="button" :disabled="busy" @click="choose(turn.id)">查看记录 #{{turn.id}} <Icon name="chevron"/></UiAction>
             </div>
           </article>
@@ -402,15 +429,17 @@ async function assign(questionId) {
               <p v-if="terms.length && !terms[0].brandRefs" class="warn">早期解读可能混淆产品归属，请核对需求词原句。</p>
               <p v-if="!comparisons.length && steps.some(t=>t.name==='read_experiments')" class="warn">这次实验解读未做独立校对，请以检索实验页的原始数值为准。</p>
               <p v-if="!continuing" class="warn">任务未完成</p>
-              <AgentReply :text="current.reply" :animate="revealing" @progress="revealing && scrollEnd()" @done="revealing && endReveal()"/>
+              <StudioArticleCard v-if="current.draft" :key="current.id" :run="current" @stored="stored"/>
+              <AgentReply v-else :text="current.reply" :animate="revealing" @progress="revealing && scrollEnd()" @done="revealing && endReveal()"/>
               <div v-if="!revealing" class="reply-tools">
-                <UiAction type="button" class="note-action" @click="copyReply(current.reply)"><Icon name="copy"/>复制</UiAction>
+                <UiAction v-if="!current.draft" type="button" class="note-action" @click="copyReply(current.reply)"><Icon name="copy"/>复制</UiAction>
                 <UiAction v-if="continuing" type="button" class="note-action" :disabled="busy" @click="askAgain"><Icon name="arrow"/>继续追问</UiAction>
-                <UiAction type="button" class="note-action" :disabled="busy" @click="editPrompt(current.prompt, current.parentId)"><Icon name="edit"/>重新编辑</UiAction>
+                <UiAction type="button" class="note-action" :disabled="busy" @click="editPrompt(current.prompt, current.parentId)"><Icon name="edit"/>{{ current.draft ? '编辑提问' : '重新编辑' }}</UiAction>
+                <small v-if="overview">近 30 天 · {{overview.questions}} 个问题 · {{overview.samples}} 条有效回答</small>
                 <small v-if="current.analysisCheck">{{ current.analysisCheck }}</small>
               </div>
               <UiFold v-if="!revealing && (hasAnnex || comparisons.length || decision || fields.length || rewrites.length)" class="references">
-                <template #title><Icon name="book"/>依据与实验记录 <span v-if="Object.keys(evidence).length">· {{ Object.keys(evidence).length }} 条证据</span></template>
+                <template #title><Icon name="book"/>依据与实验记录 <span v-if="Object.keys(evidence).length">· {{ Object.keys(evidence).length }} 条{{ current.draft ? '候选资料' : '证据' }}</span></template>
                 <small class="source-note">可按证据编号复核。DeepSeek 普通和联网采集计为同一平台，数值以系统核算为准。</small>
                 <section v-if="decision" class="proof decision">
                   <div class="lineup">
@@ -474,8 +503,18 @@ async function assign(questionId) {
                       <small v-if="!t.examples.length">未找到符合条件的原句，需补充监测才能判断。</small>
                     </UiFold>
                   </section>
-                  <section v-if="gaps.length">
-                    <h3>问题与行动</h3><p class="muted-text">执行时的近 30 天快照，按回答条数统计。复测后请重新分析。</p>
+                  <section v-if="site">
+                    <div class="lineup">
+                      <h3>产品站复测 #{{site.experiment}}</h3>
+                      <UiAction class="button small" @click="router.push({name:'site',query:{brand:state.brand.name}})">查看原始回答</UiAction>
+                    </div>
+                    <p>品牌提及　发布前 {{site.before ? site.beforeMentions+'/'+site.before : '待采集'}}　发布后 {{site.after ? site.afterMentions+'/'+site.after : '待采集'}}　{{site.complete ? '' : '样本未齐'}}</p>
+                    <p v-if="site.after">检索到本站 {{site.found}} 条，直接引用 {{site.cited}} 条。该组样本与下方监测记录可能重叠，不能累加。</p>
+                    <p v-for="page in site.pages" :key="page.questionId"><a v-if="safe(page.url)" :href="page.url" rel="noreferrer" target="_blank">{{page.title}} ↗</a></p>
+                  </section>
+                  <section v-if="gaps.length || overview">
+                    <h3>问题与行动</h3>
+                    <p v-if="overview">监测 {{overview.questions}} 道题，{{overview.measured}} 道有有效回答。<template v-if="overview.samples">{{overview.samples}} 条回答中有 {{overview.mentions}} 条提到品牌，按回答计算的提及率为 {{Number((100*overview.mentions/overview.samples).toFixed(1))}}%。</template><template v-if="overview.questions > gaps.length">下列为其中 {{gaps.length}} 道题。</template></p><p class="muted-text">执行时的近 30 天快照，按回答条数统计。复测后请重新分析。</p>
                     <div v-for="g in gaps" :key="g.questionId" class="gap-row">
                       <b>Q{{ g.questionId }}　{{ g.text }}</b>
                       <p>{{ g.samples ? '品牌提及 ' + g.mentioned + '/' + g.samples + '　前三 ' + g.top3 + '/' + g.samples : '待采集' }}　
@@ -484,23 +523,22 @@ async function assign(questionId) {
                       <div class="shortcuts">
                         <UiAction v-if="canOperate()" :disabled="busy" @click="perform(() => runCollect(g.questionId,true))">联网复测</UiAction>
                         <UiAction v-if="canOperate() && g.samples" :disabled="busy" @click="perform(() => assign(g.questionId))">交给编辑</UiAction>
-                        <UiAction v-if="canEdit() && g.samples" :disabled="busy" @click="askAgain(); writing=true; input='围绕问题 ' + g.questionId + ' 核查资料，撰写观察稿并核稿。'">委托写稿</UiAction>
+                        <UiAction v-if="g.samples" :disabled="busy" @click="askAgain(); writing=true; input='围绕问题 ' + g.questionId + ' 核查资料，撰写观察稿并核稿。'">委托写稿</UiAction>
                       </div>
                     </div>
                   </section>
-                  <section v-if="draft">
-                    <h3>{{ draft.title }}</h3><p class="answer">{{ draft.body }}</p>
-                    <div class="notice" :class="{ good: current.verified }">{{ current.verified ? '模型核稿和引用编号检查已通过，仍需人工送审。' : '尚未通过核查。请按核稿意见调整选题和资料后重试。' }}</div>
-                    <div v-if="current.verified && canEdit()" class="shortcuts section-gap">
-                      <WorkSelect v-if="!current.articleId && eligible.length" v-model="taskId" class="field-select" nullable>
-                        <WorkOption value="__none__">不关联任务</WorkOption><WorkOption v-for="t in eligible" :key="t.id" :value="t.id">关联任务 #{{ t.id }} · 问题 {{ t.questionId }}</WorkOption>
+                  <section v-if="current.draft && canEdit() && eligible.length">
+                    <h3>关联优化任务</h3>
+                    <div class="shortcuts">
+                      <WorkSelect v-model="taskId" class="field-select" nullable>
+                        <WorkOption value="__none__">请选择任务</WorkOption>
+                        <WorkOption v-for="t in eligible" :key="t.id" :value="t.id">任务 #{{ t.id }} · 问题 {{ t.questionId }}</WorkOption>
                       </WorkSelect>
-                      <UiAction class="button primary" :disabled="busy || !current.finishedAt" @click="perform(saveDraft)">{{ current.articleId ? '查看稿件' : '保存到循证写作' }}</UiAction>
+                      <UiAction class="button" :disabled="busy || !taskId" @click="perform(linkTask)">确认关联</UiAction>
                     </div>
-                    <p v-else-if="canOperate()" class="muted-text">运营账号仅可预览。请从问题列表转交编辑写稿。</p>
                   </section>
                   <section v-if="Object.keys(evidence).length">
-                    <h3>证据索引 · {{ Object.keys(evidence).length }}</h3>
+                    <h3>{{ current.draft ? '检索到的全部资料' : '证据索引' }} · {{ Object.keys(evidence).length }}</h3>
                     <UiFold v-for="(entry,key) in evidence" :key="key">
                       <template #title><b>{{ key }}</b>　{{ entry.source }}　{{ entry.title }}</template>
                       <p class="answer">{{ entry.excerpt || '仅有来源链接，未取得摘要。' }}</p>
@@ -523,30 +561,48 @@ async function assign(questionId) {
         <div class="task-input">
           <div v-if="!current && !phone" class="task-title">
             <h2>发起研究任务</h2>
-            <span :title="state.brand.name">当前品牌：{{state.brand.name}}</span>
+            <span :data-hint="state.brand.name">当前品牌：{{state.brand.name}}</span>
           </div>
           <div class="task-editor">
             <UiField multiline id="agent-request" ref="requestBox" v-model="input" :disabled="busy || answering"
                     :rows="current ? 1 : phone ? 4 : 5" maxlength="800" aria-label="研究任务" aria-describedby="task-cost"
-                    :placeholder="answering ? 'Agent 正在核对资料…' : continuing || parent ? '继续追问或核对证据…' : phone ? '想研究什么？' : '输入研究目标、待核查的行业问题或竞品对比方向，例如：分析主流大模型在“20 万级纯电 SUV 冬季续航”问答中对当前品牌的引用权重与竞品差距…'"
+                    :placeholder="answering ? 'Agent 正在核对资料…' : continuing || parent ? '继续追问或核对证据…' : phone ? '想研究什么？' : '当前品牌在哪些场景下容易被 AI 忽略？怎样提高提及率，如何验证？'"
                     @keydown.enter="submitKey"/>
             <span v-if="!current && !phone" class="task-shortcut">Enter 执行 · Shift+Enter 换行</span>
           </div>
           <div class="task-options">
             <div class="task-switches">
-              <label><UiChoice v-model="autonomy" :disabled="busy || answering" toggle/>自主选题</label>
-              <label><UiChoice v-model="writing" :disabled="busy || answering" toggle/>写稿与核稿</label>
+              <label data-hint-side="top-start" :data-hint="optionHelp.autonomy">
+                <UiChoice v-model="autonomy" :disabled="busy || answering" toggle aria-label="自主选题"/>自主选题
+              </label>
+              <label data-hint-side="top-start" :data-hint="optionHelp.writing">
+                <UiChoice v-model="writing" :disabled="busy || answering" toggle aria-label="写稿与核稿"/>写稿与核稿
+              </label>
+              <UiAction class="task-help" aria-label="研究选项说明" title="查看两个开关的用途" aria-haspopup="dialog" @click="showOptions=true">
+                <Icon name="help" :size="18"/>
+              </UiAction>
+              <ContentDialog v-if="showOptions" title="研究选项说明" @close="showOptions=false">
+                <dl class="option-help">
+                  <dt>自主选题</dt>
+                  <dd>{{ optionHelp.autonomy }}关闭后，跳过自动选题步骤。</dd>
+                  <dt>写稿与核稿</dt>
+                  <dd>{{ optionHelp.writing }}</dd>
+                </dl>
+              </ContentDialog>
             </div>
             <small id="task-cost">问题与资料将发至 DeepSeek，{{phone || current ? '' : '单次研究'}}最多 {{ (writing ? 8 : 6) + (autonomy ? 1 : 0) }} 次付费调用</small>
-            <UiAction class="button primary execute" type="button" :disabled="loading || busy || answering || !input.trim()" @click="execute" title="Enter 发送，Shift + Enter 换行">
-              <Icon :name="current ? 'arrow' : 'run'" :size="16"/>{{ answering ? '处理中' : current ? '发送' : '开始执行' }}
-            </UiAction>
+            <span class="execute-slot" :data-hint="loading || busy || answering ? '请等待当前任务完成' : input.trim() ? undefined : '先输入研究问题或选择模板'">
+              <UiAction class="button primary execute" type="button" :disabled="loading || busy || answering || !input.trim()" @click="execute"
+                        :title="input.trim() && !loading && !busy && !answering ? 'Enter 发送，Shift + Enter 换行' : undefined">
+                <Icon :name="current ? 'arrow' : 'run'" :size="16"/>{{ answering ? '处理中' : current ? '发送' : '开始执行' }}
+              </UiAction>
+            </span>
           </div>
         </div>
         <div v-if="!current && !parent" class="preset-cards" role="group" aria-label="填入任务模板">
           <span v-if="!phone">研究模板快捷填入</span>
           <UiAction v-for="([label, content],i) in presets" :key="label" :disabled="busy"
-                  :aria-pressed="input===content" :title="content" @click="preset(i)">{{label}}</UiAction>
+                  :aria-pressed="input===content" :title="content" data-hint-side="bottom-start" @click="preset(i)">{{label}}</UiAction>
         </div>
       </section>
       <ResearchSources v-if="!current" :phone="phone"/>
@@ -569,7 +625,7 @@ async function assign(questionId) {
         </div>
         <template v-else>
           <div ref="recordsList" class="entries">
-            <UiAction v-for="r in runs" :key="r.id" type="button" class="history"
+            <UiAction v-for="r in runs" :key="r.id" type="button" class="history" data-hint-side="left"
                     :aria-current="r.id === focus ? 'true' : undefined" :disabled="busy"
                     :title="'#' + r.id + '　' + displayTime(r.startedAt) + '　' + r.status + '　' + r.prompt" @click="choose(r.id)">
               <span class="excerpt">{{ r.prompt }}</span>
@@ -817,13 +873,20 @@ async function assign(questionId) {
 .task-shortcut{position:absolute;left:14px;bottom:2px;line-height:18px;font-size:12px;color:var(--muted);pointer-events:none}
 .studio .task-options{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-top:22px;padding-top:14px;gap:10px 12px;border-color:var(--glass-stroke)}
 .task-switches{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
-.task-switches label{font-size:13px;min-height:22px;gap:10px;line-height:22px}
+.task-switches label{font-size:13px;min-height:30px;gap:10px;line-height:22px;cursor:pointer}
+.task-switches .task-help{display:inline-grid;place-items:center;color:var(--muted);width:32px;min-height:32px;border-radius:50%;margin-left:-10px}
+.task-switches .task-help:is(:hover,:focus-visible){background:var(--bg-grouped);color:var(--ink)}
+.option-help{margin:4px 0;color:var(--ink);line-height:1.75;font-size:15px}
+.option-help dt{font-weight:650}
+.option-help dd{color:var(--muted);margin:4px 0 16px}
+.option-help dd:last-child{margin-bottom:0}
 .studio .task-options .ui-switch{
  zoom:.69;--md-switch-selected-track-color:var(--accent-fill);--md-switch-selected-handle-color:#fff;
  --md-switch-track-color:var(--bg-grouped);--md-switch-track-outline-color:var(--border);
  --md-switch-handle-color:var(--muted);--md-switch-handle-width:20px;--md-switch-handle-height:20px
 }
-.studio .execute{grid-column:2;grid-row:1;
+.studio .execute-slot{grid-column:2;grid-row:1;display:flex}
+.studio .execute{width:100%;
  --md-filled-button-disabled-container-opacity:1;--md-filled-button-disabled-container-color:transparent;
  --md-filled-button-disabled-label-text-opacity:1;--md-filled-button-disabled-label-text-color:#fff;
  border-radius:var(--pill);background:var(--glass-action);
@@ -840,7 +903,7 @@ async function assign(questionId) {
 }
 .preset-cards .ui-action:is(:hover,[aria-pressed=true]),.studio :is(.new-task,.refresh-runs):enabled:hover{color:var(--primary);background:var(--glass-hover);border-color:var(--accent)}
 .studio .docked .task-options{border:0;margin:0;gap:6px;padding-top:6px}
-.docked .task-switches{gap:12px}
+.docked .task-switches{gap:8px 12px}
 .docked .task-switches label{font-size:13px;gap:6px}
 .in-chat .reply-tools .ui-action,.studio :is(.trace-panel,.references)>:deep(.fold-title){border-radius:var(--pill);background:var(--glass-panel);border-color:var(--glass-stroke)}
 .in-chat .bubble{border-radius:18px 18px 4px 18px;background:var(--glass-control);box-shadow:var(--glass-shadow)}
@@ -879,6 +942,7 @@ async function assign(questionId) {
  .welcome .task-title{flex-wrap:wrap}
  .welcome .run-list .section-head{gap:6px;padding-inline:10px}
  .welcome .task-options{display:flex;gap:10px;justify-content:space-between}
+ .welcome .task-options .execute-slot{flex:1 0 auto}
  .welcome #task-cost{order:3;flex-basis:100%}
 }
 @media(max-width:767px){
@@ -900,9 +964,11 @@ async function assign(questionId) {
  .studio .task-input #agent-request{--md-outlined-text-field-bottom-space:9px;--md-outlined-text-field-top-space:14px;--md-outlined-text-field-leading-space:14px;--md-outlined-text-field-trailing-space:14px;--md-outlined-text-field-input-text-size:15px;--md-outlined-text-field-input-text-line-height:24px}
  .preset-cards{margin-top:16px;gap:6px 8px}
  .preset-cards .ui-action{color:var(--accent);padding:0 14px;font-size:14px;white-space:nowrap;background:var(--glass-subtle)}
+ .welcome .task-options .execute-slot{flex:none}
  .welcome .compose .task-options{display:flex;flex-direction:column;align-items:stretch;order:2;gap:14px;margin-top:10px;border:0;padding:0}
- .welcome .task-switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- .welcome .task-switches label{flex-direction:row-reverse;justify-content:space-between;border:1px solid var(--glass-stroke);border-radius:16px;background:var(--glass-panel);box-shadow:var(--glass-shadow);padding:6px 14px;font-size:14px;gap:4px;min-height:46px}
+ .welcome .task-switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:6px}
+ .task-switches .task-help{margin-left:0;width:44px;min-height:44px}
+ .welcome .task-switches label{flex-direction:row-reverse;justify-content:space-between;border:1px solid var(--glass-stroke);border-radius:16px;background:var(--glass-panel);box-shadow:var(--glass-shadow);padding:6px clamp(6px, 10vw - 28px, 14px);font-size:14px;gap:4px;min-height:46px}
  .welcome .task-switches .ui-switch{--md-switch-handle-width:22px;--md-switch-handle-height:22px}
  .welcome .execute{--md-filled-button-container-height:46px;--md-filled-button-label-text-size:15px;--md-filled-button-label-text-weight:550}
 
@@ -910,11 +976,16 @@ async function assign(questionId) {
  .studio .docked .task-switches label{font-size:12px}
  .docked .execute{--md-filled-button-leading-space:10px;--md-filled-button-trailing-space:10px}
 }
+@media(max-width:379px){
+ .studio .docked .task-options{position:relative}
+ .docked .task-switches .task-help{position:absolute;inset:auto 0 0 auto}
+ .studio .docked #task-cost{min-height:44px;display:flex;align-items:center;padding-right:48px;margin-top:0}
+ .docked .task-switches{gap:4px 8px}
+}
 @media(max-width:360px){
  .welcome .task-switches label{padding-inline:6px;font-size:12px}
  .welcome .task-options .ui-switch{zoom:.62}
  .preset-cards .ui-action{padding:0 10px;font-size:13px}
  .welcome #task-cost{font-size:12px;padding:0}
- .docked .task-switches{gap:4px 8px}
 }
 </style>

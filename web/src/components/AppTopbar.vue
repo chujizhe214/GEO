@@ -1,7 +1,7 @@
 <script setup>
 import WorkspaceSections from './WorkspaceSections.vue'
 import BrandLogo from './BrandLogo.vue'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { DialogRoot,DialogPortal,DialogOverlay,DialogContent,DialogClose,DialogTitle } from 'reka-ui'
 import { useRoute } from 'vue-router'
 import { routeAllowed, state } from '@/store'
@@ -20,18 +20,23 @@ const desktop = window.matchMedia('(min-width: 1280px)')
 const narrow = window.matchMedia('(max-width: 767px)')
 const homeMenu = window.matchMedia('(max-width: 1023px)')
 const expanded = ref(false)
-const prefersWide = ref(localStorage.getItem('geo:expanded-navigation') !== 'false')
-const wide = ref(desktop.matches && prefersWide.value)
+const widthKey = 'geo:expanded-navigation'
+function preferredWidth() {
+  const saved = localStorage.getItem(widthKey)
+  return !narrow.matches && (saved === null ? desktop.matches : saved === 'true')
+}
+const wide = ref(preferredWidth())
 const animateDock = ref(false)
 function toggleNav() {
   animateDock.value=true
   wide.value=!wide.value
-  if (desktop.matches) {
-    prefersWide.value=wide.value
-    localStorage.setItem('geo:expanded-navigation',String(wide.value))
-  }
+  localStorage.setItem(widthKey,String(wide.value))
 }
 const localMenu = ref(null)
+let menuScroll = 0
+function rememberScroll({currentTarget}) {
+  if (wide.value && currentTarget.clientHeight) menuScroll = currentTarget.scrollTop
+}
 const sections = computed(() => availableSections(routeAllowed))
 const modules = computed(()=>sections.value.filter(group=>group.items[0][0]!=='home'))
 const section = computed(() => sections.value.find(s => s.items.some(([name]) => name === route.name)))
@@ -56,7 +61,7 @@ function resize(){expanded.value=false}
 function adaptNav(){
   resize()
   animateDock.value=false
-  wide.value=desktop.matches && prefersWide.value
+  wide.value=preferredWidth()
 }
 desktop.addEventListener('change',adaptNav)
 narrow.addEventListener('change',adaptNav)
@@ -66,10 +71,11 @@ onBeforeUnmount(()=>{
   narrow.removeEventListener('change',adaptNav)
   homeMenu.removeEventListener('change',resize)
 })
-watch([()=>route.fullPath,modal,wide],()=>{
-  resize()
-  nextTick(()=>localMenu.value?.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'}))
-})
+watch([()=>route.fullPath,modal],resize)
+// Keep the long list in place when returning from the icon rail or the landing page.
+watch([wide,isHome], ([full,home])=>{
+  if (full && !home) localMenu.value?.scrollTo({top:menuScroll})
+}, {flush:'post'})
 </script>
 
 <template>
@@ -108,16 +114,16 @@ watch([()=>route.fullPath,modal,wide],()=>{
           <span v-if="wide">{{state.brand?.name || '选择品牌'}}<small>切换品牌</small></span>
           <Icon v-if="wide" name="chevrons"/>
         </UiAction>
-        <nav id="main-nav" ref="localMenu" class="dock-links" aria-label="工作区导航">
-          <WorkspaceSections v-if="wide" :groups="modules" :current="section" :labels="labels" :destination="destination" :expand-all="showPath"/>
+        <nav id="main-nav" ref="localMenu" class="dock-links" aria-label="工作区导航" @scroll="rememberScroll">
+          <WorkspaceSections v-if="wide" :groups="modules" :labels="labels" :destination="destination"/>
           <template v-else>
-            <RouterLink v-for="group in modules" :key="first(group)" :to="destination(first(group))" :class="{chosen:group===section}" :aria-label="groupLabel(group)">
+            <RouterLink v-for="group in modules" :key="first(group)" :to="destination(first(group))" :class="{chosen:group===section}" :aria-label="groupLabel(group)" :data-hint="groupLabel(group)" data-hint-side="right">
               <Icon :name="group.icon"/>{{groupNames[first(group)]||groupLabel(group).slice(0,2)}}
             </RouterLink>
           </template>
         </nav>
         <div class="dock-base">
-          <UiAction class="account-mark" :title="operator" aria-label="账号设置" @click="openModal(ProfileModal)">
+          <UiAction class="account-mark" :title="wide ? operator : '账号设置 · ' + operator" aria-label="账号设置" @click="openModal(ProfileModal)">
             <Icon name="settings"/><span v-if="wide">账号设置</span>
           </UiAction>
           <UiAction class="sidebar-switch" :title="wide?'折叠导航':'展开导航'" :aria-label="wide?'折叠导航':'展开导航'"
@@ -143,7 +149,7 @@ watch([()=>route.fullPath,modal,wide],()=>{
             </UiAction>
             <div class="desk-tools">
               <small v-if="state.demo||!state.defenseMode">{{state.demo?'离线演示':'演示环境'}}</small>
-              <UiAction class="desk-search" aria-label="搜索工作台功能" @click="openModal(SearchModal)">
+              <UiAction class="desk-search" aria-label="搜索工作台功能" title="搜索功能 (Ctrl + K)" @click="openModal(SearchModal)">
                 <Icon name="search"/><span>全局搜索…</span><kbd>Ctrl K</kbd>
               </UiAction>
               <div id="page-tools"/>
@@ -164,7 +170,7 @@ watch([()=>route.fullPath,modal,wide],()=>{
         <DialogContent class="mobile-drawer net-drawer" :aria-describedby="undefined">
           <div class="drawer-heading"><DialogTitle>全部功能</DialogTitle><DialogClose as-child><UiAction variant="icon" class="drawer-close" aria-label="关闭菜单"><Icon name="close"/></UiAction></DialogClose></div>
           <nav id="drawer-nav" aria-label="所有工作区">
-            <WorkspaceSections :groups="modules" :current="isHome ? research : section" :labels="labels" :destination="destination" @navigate="resize"/>
+            <WorkspaceSections :groups="modules" :labels="labels" :destination="destination" @navigate="resize"/>
           </nav>
           <UiAction class="drawer-profile" @click="openModal(ProfileModal)"><Icon name="user"/>{{operator}}<Icon name="settings"/></UiAction>
         </DialogContent>

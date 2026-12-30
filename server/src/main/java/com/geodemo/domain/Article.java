@@ -32,6 +32,11 @@ public class Article {
     public String contentFormat;
     public String createdBy;
     public Long agentLogId;
+    // A saved manuscript has one originating research run. The original stays in the run's audit trace.
+    @Column(unique = true)
+    public Long studioRunId;
+    public String studioCheck;
+    @Column(length = 500) public String studioNote;
     public Instant submittedAt;
     public Instant reviewedAt;
     public String reviewedBy;

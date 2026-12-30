@@ -1,5 +1,5 @@
 /* Material controls inherit the shared liquid glass palette on every page. */
-:is(.desk,.dialog-pane,.mobile-drawer,.pick-menu,.ui-tip,#workspace:not([data-page=home])){
+:is(.desk,.dialog-pane,.mobile-drawer,.pick-menu,#workspace:not([data-page=home])){
   --md-filled-button-container-height:36px;
   --md-outlined-button-container-height:36px;
   --md-filled-tonal-button-container-height:36px;
@@ -23,7 +23,7 @@
   font-variant-numeric:tabular-nums;
 }
 @media(prefers-color-scheme:dark){
- body[data-workspace-theme=system] :is(.desk,.dialog-pane,.mobile-drawer,.pick-menu,.ui-tip,#workspace:not([data-page=home])){
+ body[data-workspace-theme=system] :is(.desk,.dialog-pane,.mobile-drawer,.pick-menu,#workspace:not([data-page=home])){
    --md-sys-color-primary:var(--primary);--md-sys-color-on-primary:var(--ink)
  }
 }
@@ -66,7 +66,6 @@ md-icon-button.material-action{--md-icon-button-icon-color:var(--muted);border-r
 .material-tabs md-secondary-tab{flex:1;min-width:96px}
 #workspace.view>.material-tabs{border-bottom:1px solid var(--line);--md-divider-color:transparent;--md-secondary-tab-container-height:44px}
 #workspace.view>.material-tabs md-secondary-tab{flex:0 1 auto;min-width:min(128px,50%)}
-.ui-tip{position:fixed;pointer-events:none;transform:translateX(-50%);z-index:2500;font-size:12px;background:#18233b;color:#fff;max-width:min(320px,80vw);padding:6px 12px;border-radius:4px;box-shadow:var(--shadow-lg);overflow-wrap:anywhere}
 .work-select{width:min(100%,18rem);min-width:0;max-width:100%;display:inline-block;vertical-align:middle}
 .work-select .pick-root,.work-select .pick-anchor{width:100%;min-width:0}
 .work-select.field-select,.modal-body>.work-select,.form-group .work-select,.form-row .work-select{width:100%;min-width:0}
@@ -126,7 +125,6 @@ md-icon-button.material-action{--md-icon-button-icon-color:var(--muted);border-r
 .login-card md-filled-button{--md-filled-button-container-height:48px;margin-top:4px}
 /* Glass controls and overlays */
 body[data-workspace-theme] .layer-mask{background:rgb(20 20 20 / 23%);backdrop-filter:blur(10px)}
-body[data-workspace-theme] .ui-tip{background:#242424;border-radius:9px;box-shadow:0 3px 12px #0002}
 body[data-workspace-theme] .toast{border:1px solid var(--glass-stroke);border-radius:16px;color:var(--ink);background:var(--glass-raised);box-shadow:var(--shadow-lg);backdrop-filter:var(--glass-blur)}
 body[data-workspace-theme] .toast>span{color:var(--teal)}
 body[data-workspace-theme] .toast.error>span{color:var(--red)}

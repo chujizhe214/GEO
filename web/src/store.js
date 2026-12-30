@@ -437,9 +437,19 @@ export async function createArticle(title, agentLogId) {
   toast('草稿已创建')
 }
 
-function replaceDocument(article) {
+export function canEditArticle(doc) {
+  return !!doc && ['草稿','已退回'].includes(doc.status) &&
+    (canEdit() || (canOperate() && !!doc.studioRunId && doc.createdBy === state.user?.username))
+}
+
+export function replaceDocument(article) {
+  if (!article || state.brand?.id !== article.brandId) return article
   const index = state.documents.findIndex(doc => doc.id === article.id)
   if (index >= 0) state.documents[index] = toDocument(article)
+  else {
+    if (state.documents.length) state.selectedDoc++
+    state.documents.unshift(toDocument(article))
+  }
   return article
 }
 
@@ -474,13 +484,39 @@ export async function submitArticle(doc, title, content) {
     return
   }
   const saved = await saveArticle(doc, title, content)
-  if (!saved) return
+  if (saved) await submitSavedArticle(saved)
+}
+
+export async function checkStudioArticle(doc) {
+  const article = await apiCall('/api/articles/' + doc.id + '/check', {
+    method:'POST', body:JSON.stringify({ brandId:doc.brandId, updatedAt:doc.updatedAt })
+  })
+  replaceDocument(article)
+  return article
+}
+
+export async function submitSavedArticle(saved) {
+  if (state.brand?.id !== saved.brandId) throw new Error('当前品牌已切换，请重新打开稿件')
   const article = await apiCall(`/api/articles/${saved.id}/submit`, {
     method: 'POST',
     body: JSON.stringify({ brandId: state.brand.id, updatedAt: saved.updatedAt })
   })
   replaceDocument(article)
   toast('稿件已提交审核')
+}
+
+export function canWithdrawArticle(doc) {
+  return !!doc?.studioRunId && doc.status === '待审核' && doc.createdBy === state.user?.username
+}
+
+export async function withdrawArticle(doc) {
+  if (!canWithdrawArticle(doc) || doc.brandId !== state.brand?.id) return
+  if (!await confirmAction('撤回送审？', '《' + doc.title + '》将恢复为草稿，可以继续修改并重新送审。', '撤回送审')) return
+  const result = await apiCall('/api/articles/' + doc.id + '/withdraw', {
+    method:'POST', body:JSON.stringify({ brandId:doc.brandId, updatedAt:doc.updatedAt })
+  })
+  replaceDocument(result)
+  toast('已撤回，稿件恢复为草稿')
 }
 
 export async function reviewArticle(doc, approved, note) {

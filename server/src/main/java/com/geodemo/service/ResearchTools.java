@@ -26,6 +26,10 @@ public record ResearchTools(QuestionRepository questions, PromptResponseReposito
                       Map<String,Long> competitors,Map<String,Long> byEngine) {}
 
     public List<Gap> gaps(Long brand) {
+        return allGaps(brand).stream().limit(30).toList();
+    }
+
+    List<Gap> allGaps(Long brand) {
         var results=recent(brand);
         var peers=brands.findByCompetitorOf(brand);
         var gaps=new ArrayList<Gap>();
@@ -42,7 +46,7 @@ public record ResearchTools(QuestionRepository questions, PromptResponseReposito
                     rows.stream().collect(Collectors.groupingBy(r->r.engine,Collectors.counting()))));
         }
         gaps.sort(Comparator.comparingDouble(g->g.samples==0 ? 2.0 : (double)g.mentioned/g.samples));
-        return gaps.stream().limit(30).toList();
+        return gaps;
     }
 
     public record Term(String term,int brandAnswers,int peerAnswers,String status,List<String> brandRefs,List<String> peerRefs,List<String> examples) {}

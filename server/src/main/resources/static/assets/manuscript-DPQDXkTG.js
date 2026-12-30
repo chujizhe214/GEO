@@ -1,0 +1,3 @@
+import{b as i,p as o}from"./index-7A6h5oDR.js";function s(e){return[...new Set(Array.from(e.matchAll(/\[([A-Z]\d+)\]/g),t=>t[1]))]}function l(e,t){const r=(e||"稿件").replace(/[<>:"/\\|?*\u0000-\u001f]/g,"_").slice(0,100),a=new Blob([e+`
+
+`+t],{type:"text/plain;charset=utf-8"}),n=document.createElement("a");n.download=r+".txt",n.href=URL.createObjectURL(a),document.body.appendChild(n),n.click(),n.remove(),setTimeout(()=>URL.revokeObjectURL(n.href),3e4)}async function d(e,t,r=!1){let a="将交给其他运营人员审核。送审后暂时不能编辑，不会对外发布。";if(e.studioRunId){const{available:n}=await i("/api/articles/"+e.id+"/reviewers?brandId="+e.brandId);n||(a="将进入待审核。当前品牌没有其他运营账号能审核这篇稿件，你不能自审。审核前可以撤回继续修改，不会对外发布。")}return o("提交审核？","《"+t.trim()+"》"+(r?"会先保存修改，随后":"")+a,"确认送审")}export{d as c,l as d,s as r};

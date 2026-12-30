@@ -135,7 +135,7 @@ async function openSource(side, key) {
               <div v-if="arm.answer" class="answer output" tabindex="0" :aria-label="i?'优化后回答':'优化前回答'">
                 <template v-for="(piece,j) in arm.parts" :key="j">
                   <a v-if="piece.linked" class="doc-ref" :class="{targetref:piece.tag===plan.target}"
-                     :href="'#'+sourceId(i,piece.tag)" :title="'定位资料 '+piece.tag" @click.prevent="openSource(i,piece.tag)">{{piece.text}}</a>
+                     :href="'#'+sourceId(i,piece.tag)" :data-hint="'定位资料 '+piece.tag" @click.prevent="openSource(i,piece.tag)">{{piece.text}}</a>
                   <span v-else-if="piece.cite" class="warn">{{piece.text}}</span>
                   <strong v-else-if="piece.bold">{{piece.text}}</strong>
                   <template v-else>{{piece.text}}</template>

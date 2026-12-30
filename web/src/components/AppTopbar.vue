@@ -1,9 +1,11 @@
 <script setup>
+import WorkspaceSections from './WorkspaceSections.vue'
 import BrandLogo from './BrandLogo.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { DialogRoot,DialogPortal,DialogOverlay,DialogContent,DialogClose,DialogTitle } from 'reka-ui'
+import { useRoute } from 'vue-router'
 import { routeAllowed, state } from '@/store'
-import { availableSections, routeMeta, sectionLabels } from '@/lib/nav'
+import { availableSections, sectionLabels } from '@/lib/nav'
 import { productName } from '@/lib/product'
 import { modal, openModal } from '@/ui'
 import SearchModal from './modals/SearchModal.vue'
@@ -13,135 +15,160 @@ import Icon from './Icon.vue'
 import LensMark from './LensMark.vue'
 
 const route = useRoute()
-const router = useRouter()
 const isHome = computed(() => route.name === 'home')
-const compact = window.matchMedia('(max-width: 900px)')
+const desktop = window.matchMedia('(min-width: 1280px)')
+const narrow = window.matchMedia('(max-width: 767px)')
+const homeMenu = window.matchMedia('(max-width: 1023px)')
 const expanded = ref(false)
-const collapsed = ref(localStorage.getItem('geo:compact-rail') === 'true')
-const toggle = ref(null)
-function skip() { document.getElementById('workspace')?.focus() }
-const drawer = ref(null)
+const prefersWide = ref(localStorage.getItem('geo:expanded-navigation') !== 'false')
+const wide = ref(desktop.matches && prefersWide.value)
+const animateDock = ref(false)
+function toggleNav() {
+  animateDock.value=true
+  wide.value=!wide.value
+  if (desktop.matches) {
+    prefersWide.value=wide.value
+    localStorage.setItem('geo:expanded-navigation',String(wide.value))
+  }
+}
+const localMenu = ref(null)
 const sections = computed(() => availableSections(routeAllowed))
+const modules = computed(()=>sections.value.filter(group=>group.items[0][0]!=='home'))
 const section = computed(() => sections.value.find(s => s.items.some(([name]) => name === route.name)))
 const research = computed(() => sections.value.find(s => s.items.some(([name]) => name === 'agent')))
-const currentTitle = computed(() => sectionLabels[route.name] || routeMeta[route.name]?.[1])
-const showTabs = computed(() => section.value?.items.length > 1 && section.value !== research.value)
-const tabs = [['home','home','首页'],['autopilot','orbit','自主优化'],['agent','compass','研究'],['overview','columns','监测']]
-const agentNav = computed(() => [['autopilot','orbit','自主优化'],['defense','expand','现场答辩'],['quick','zap','数据快查']].filter(([key])=>routeAllowed(key)))
 const operator = computed(() => state.user?.displayName || state.user?.username || '工作台用户')
-
+const compactPage = computed(()=>['agent','overview','monitoring','autopilot','rewrite','writing','tasks','distribution'].includes(route.name))
+const showPath = computed(()=>['agent','rewrite'].includes(route.name))
+const groupNames = {agent:'研究',overview:'监测',strategy:'实验',tasks:'内容',field:'验证',commerce:'工具'}
+const pageName = computed(()=>labels[route.name] || section.value?.items.find(([key])=>key===route.name)?.[2])
+const labels = {...sectionLabels, lab:'检索对照', agent:'研究工作台'}
+const first = group=>group.items[0][0]
+const groupLabel = group=>group===research.value ? '智能研究' : group?.label
 function destination(name) {
-  if (name === 'autopilot') return { name }
-  if (name === route.name) return route.fullPath
-  if (route.name === 'strategy' && name === 'rewrite' && route.query.study) return { name, query: { study: route.query.study } }
-  return { name }
+  if (name==='autopilot') return {name}
+  if (name===route.name) return route.fullPath
+  if (route.name==='strategy' && name==='rewrite' && route.query.study) return {name,query:{study:route.query.study}}
+  return {name}
 }
-function openSection(group) {
-  expanded.value = false
-  router.push(destination(group.items[0][0]))
+function skip() { document.getElementById('workspace')?.focus() }
+function openDrawer() { expanded.value=true }
+function resize(){expanded.value=false}
+function adaptNav(){
+  resize()
+  animateDock.value=false
+  wide.value=desktop.matches && prefersWide.value
 }
-function dismiss() {
-  if (!expanded.value) return
-  expanded.value = false
-  nextTick(() => toggle.value?.focus())
-}
-function openDrawer() {
-  expanded.value = true
-  nextTick(() => drawer.value?.querySelector('button[aria-current], a[aria-current]')?.focus())
-}
-function resize() { expanded.value = false }
-compact.addEventListener('change',resize)
-onBeforeUnmount(()=>compact.removeEventListener('change',resize))
-watch(collapsed, value => localStorage.setItem('geo:compact-rail', String(value)))
-watch([() => route.fullPath, modal], resize)
+desktop.addEventListener('change',adaptNav)
+narrow.addEventListener('change',adaptNav)
+homeMenu.addEventListener('change',resize)
+onBeforeUnmount(()=>{
+  desktop.removeEventListener('change',adaptNav)
+  narrow.removeEventListener('change',adaptNav)
+  homeMenu.removeEventListener('change',resize)
+})
+watch([()=>route.fullPath,modal,wide],()=>{
+  resize()
+  nextTick(()=>localMenu.value?.querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'}))
+})
 </script>
 
 <template>
-  <div class="work-frame" :class="{landing:isHome,'rail-hidden':isHome || collapsed,'drawer-open':expanded}" @keydown.esc="dismiss">
-    <a v-if="!expanded" class="skip-rail" href="#workspace" @click.prevent="skip">跳至内容</a>
-    <aside v-if="!isHome || expanded" ref="drawer" class="rail" aria-label="工作台导航">
-      <div class="rail-heading">
-        <RouterLink to="/home" class="brand-home" :aria-label="productName + ' 首页'" @click="resize"><LensMark/></RouterLink>
-        <button type="button" class="rail-icon drawer-close" aria-label="关闭菜单" @click="dismiss"><Icon name="close"/></button>
-      </div>
-      <nav id="main-nav" aria-label="主导航">
-        <template v-for="group in sections" :key="group.label">
-          <small v-if="group===research" class="nav-label">Agent 工具</small>
-          <small v-if="group.items[0][0]==='overview'" class="nav-label">工作空间</small>
-          <button class="nav-item" type="button" :aria-label="group===research?'研究工作台':group.label"
-            :aria-current="section===group && (group!==research || route.name==='agent') ? 'page' : undefined"
-            @click="openSection(group)">
-            <Icon :name="group===research?'compass':group.icon"/>
-            {{group===research?'研究工作台':group.label}}
-            <Icon v-if="group!==research && group.items.length>1" class="nav-next" name="chevron"/>
-          </button>
-          <template v-if="group===research">
-            <RouterLink v-for="[key,icon,label] in agentNav" :key="key"
-              class="nav-item" :to="destination(key)" @click="resize">
-              <Icon :name="icon"/>{{ label }}
-            </RouterLink>
-          </template>
-        </template>
-      </nav>
-      <div class="rail-foot">
-        <button type="button" class="profile-trigger" aria-label="账号设置" @click="openModal(ProfileModal)">
-          <span class="user-mark"><Icon name="user"/></span>
-          <span class="user-copy"><b>{{ operator }}</b><small>{{ state.user?.role==='OPERATOR'?'运营账号':'编辑账号' }}</small></span>
-          <Icon name="settings"/>
-        </button>
-      </div>
-    </aside>
-    <div v-if="expanded" class="nav-shade" @click="dismiss" aria-hidden="true"></div>
-    <div class="workspace-body" :inert="expanded">
+  <div class="work-frame" :data-workspace="isHome ? undefined : route.name" :class="isHome?'landing rail-hidden':['desk',{'desk-wide':wide,'dock-animated':animateDock}]">
+    <a class="skip-rail" href="#workspace" @click.prevent="skip">跳至内容</a>
+    <div v-if="isHome" class="workspace-body">
       <header class="topbar">
         <div class="global-bar">
-          <template v-if="isHome">
             <RouterLink class="brand-home" to="/home" :aria-label="productName + ' 首页'"><LensMark/></RouterLink>
             <nav class="home-nav" aria-label="主导航">
               <RouterLink v-for="group in sections" :key="group.label" :to="destination(group.items[0][0])">
-                {{ group.label }}
+                {{ group===research ? '研究工作台' : group.label }}
               </RouterLink>
             </nav>
-          </template>
-          <div v-else class="where">
-            <button class="rail-icon sidebar-switch" type="button" :aria-label="collapsed?'显示侧栏':'收起侧栏'"
-                    :title="collapsed?'显示侧栏':'收起侧栏'" aria-controls="main-nav" :aria-expanded="!collapsed" @click="collapsed=!collapsed">
-              <Icon name="panel"/>
-            </button>
-            <RouterLink class="mobile-home" to="/home"><LensMark/></RouterLink>
-            <span class="trail">
-              <RouterLink v-if="collapsed" to="/home">首页</RouterLink>
-              <Icon v-if="collapsed" name="chevron"/>
-              <span>{{ section?.label }}</span>
-              <Icon name="chevron"/><strong>{{ currentTitle }}</strong>
-            </span>
-          </div>
+
           <div class="topbar-actions">
             <small class="mode-note" v-if="state.demo || !state.defenseMode">{{ state.demo ? '离线演示' : '演示环境' }}</small>
-            <button type="button" aria-label="搜索工作台功能" title="搜索功能 (Ctrl + K)" class="search-trigger" @click="openModal(SearchModal)">
+            <UiAction type="button" aria-label="搜索工作台功能" title="搜索功能 (Ctrl + K)" class="search-trigger" @click="openModal(SearchModal)">
               <Icon name="search"/><span>搜索</span><kbd>Ctrl K</kbd>
-            </button>
-            <button class="brand-picker" type="button" aria-label="切换品牌工作台" :title="state.brand?.name" @click="openModal(BrandSwitcherModal)">
+            </UiAction>
+            <UiAction class="brand-picker" type="button" aria-label="切换品牌工作台" :title="state.brand?.name" @click="openModal(BrandSwitcherModal)">
               <BrandLogo v-if="state.brand" :brand="state.brand" class="picker-logo"/><Icon v-else name="layers"/><span>{{state.brand?.name || '选择品牌'}}</span><Icon name="down"/>
-            </button>
-            <button v-if="isHome || collapsed" class="rail-icon floating-profile" aria-label="账号设置" @click="openModal(ProfileModal)"><Icon name="user"/></button>
-            <button v-if="isHome" ref="toggle" type="button" class="rail-icon home-menu" aria-label="打开菜单"
-                    :aria-expanded="expanded" :aria-controls="expanded ? 'main-nav' : undefined" @click="openDrawer"><Icon name="menu"/></button>
+            </UiAction>
+            <UiAction class="rail-icon floating-profile" aria-label="账号设置" @click="openModal(ProfileModal)"><Icon name="user"/></UiAction>
+            <UiAction type="button" class="rail-icon home-menu" aria-label="打开菜单"
+                    :aria-expanded="expanded" :aria-controls="expanded ? 'drawer-nav' : undefined" @click="openDrawer"><Icon name="menu"/></UiAction>
           </div>
         </div>
-        <nav v-if="showTabs" class="section-links" :aria-label="section.label+'栏目'">
-          <RouterLink v-for="[key,,title] in section.items" :key="key" :to="destination(key)">
-            {{sectionLabels[key] || title}}
-          </RouterLink>
-        </nav>
       </header>
       <slot/>
-      <nav v-if="!isHome" class="mobile-tabs" aria-label="常用功能">
-        <template v-for="[key,icon,title] in tabs" :key="key">
-          <RouterLink v-if="routeAllowed(key)" :to="destination(key)"><Icon :name="icon"/>{{ title }}</RouterLink>
-        </template>
-        <button ref="toggle" type="button" aria-label="打开菜单" :aria-expanded="expanded" aria-controls="main-nav" @click="openDrawer"><Icon name="menu"/>菜单</button>
-      </nav>
     </div>
+    <template v-else>
+      <aside class="dock" aria-label="工作区">
+        <UiAction class="brand-picker" aria-label="切换品牌工作台" :title="state.brand?.name" @click="openModal(BrandSwitcherModal)">
+          <b class="monogram">{{state.brand?.name?.slice(0,1)||'知'}}</b>
+          <span v-if="wide">{{state.brand?.name || '选择品牌'}}<small>切换品牌</small></span>
+          <Icon v-if="wide" name="chevrons"/>
+        </UiAction>
+        <nav id="main-nav" ref="localMenu" class="dock-links" aria-label="工作区导航">
+          <WorkspaceSections v-if="wide" :groups="modules" :current="section" :labels="labels" :destination="destination" :expand-all="showPath"/>
+          <template v-else>
+            <RouterLink v-for="group in modules" :key="first(group)" :to="destination(first(group))" :class="{chosen:group===section}" :aria-label="groupLabel(group)">
+              <Icon :name="group.icon"/>{{groupNames[first(group)]||groupLabel(group).slice(0,2)}}
+            </RouterLink>
+          </template>
+        </nav>
+        <div class="dock-base">
+          <UiAction class="account-mark" :title="operator" aria-label="账号设置" @click="openModal(ProfileModal)">
+            <Icon name="settings"/><span v-if="wide">账号设置</span>
+          </UiAction>
+          <UiAction class="sidebar-switch" :title="wide?'折叠导航':'展开导航'" :aria-label="wide?'折叠导航':'展开导航'"
+            :aria-expanded="wide" aria-controls="main-nav" @click="toggleNav"><Icon name="panel"/><span v-if="wide">折叠导航</span></UiAction>
+        </div>
+      </aside>
+      <div class="desk-body">
+        <header class="desk-bar">
+          <div class="bar-wrap">
+            <UiAction class="open-drawer" aria-label="全部功能" @click="openDrawer"><Icon name="menu" :size="21"/></UiAction>
+            <nav v-if="!wide" class="module-tabs" :aria-label="groupLabel(section)">
+              <RouterLink v-for="[key,icon,title] in section?.items" :key="key" :to="destination(key)">{{labels[key]||title}}</RouterLink>
+            </nav>
+            <h1 v-else-if="compactPage && !showPath" class="desk-title">{{pageName}}</h1>
+            <div v-else class="desk-path">
+              <span>{{groupLabel(section)}}</span><span aria-hidden="true">/</span>
+              <h1 v-if="showPath" class="desk-title">{{pageName}}</h1><strong v-else>{{pageName}}</strong>
+              <RouterLink v-if="route.name==='agent' && routeAllowed('autopilot')" :to="destination('autopilot')">前往自主优化 →</RouterLink>
+            </div>
+            <div v-if="route.name==='writing'" id="writing-tabs"/>
+            <UiAction class="mobile-brand" aria-label="切换品牌工作台" @click="openModal(BrandSwitcherModal)">
+              <span>{{state.brand?.name || '选择品牌'}}</span><Icon name="down" :size="15"/>
+            </UiAction>
+            <div class="desk-tools">
+              <small v-if="state.demo||!state.defenseMode">{{state.demo?'离线演示':'演示环境'}}</small>
+              <UiAction class="desk-search" aria-label="搜索工作台功能" @click="openModal(SearchModal)">
+                <Icon name="search"/><span>全局搜索…</span><kbd>Ctrl K</kbd>
+              </UiAction>
+              <div id="page-tools"/>
+              <UiAction class="mobile-account" aria-label="账号设置" @click="openModal(ProfileModal)"><Icon name="accountSettings" :size="21"/></UiAction>
+            </div>
+          </div>
+        </header>
+        <h1 v-if="compactPage" class="phone-title">{{pageName}}</h1>
+        <div v-else-if="['optimization','strategy','lab','field','attribution'].includes(route.name)" class="desk-path phone-path">
+          <span>{{groupLabel(section)}}</span><span aria-hidden="true">/</span><strong>{{pageName}}</strong>
+        </div>
+        <slot/>
+      </div>
+    </template>
+    <DialogRoot v-model:open="expanded">
+      <DialogPortal>
+        <DialogOverlay class="layer-mask net-mask"/>
+        <DialogContent class="mobile-drawer net-drawer" :aria-describedby="undefined">
+          <div class="drawer-heading"><DialogTitle>全部功能</DialogTitle><DialogClose as-child><UiAction variant="icon" class="drawer-close" aria-label="关闭菜单"><Icon name="close"/></UiAction></DialogClose></div>
+          <nav id="drawer-nav" aria-label="所有工作区">
+            <WorkspaceSections :groups="modules" :current="isHome ? research : section" :labels="labels" :destination="destination" @navigate="resize"/>
+          </nav>
+          <UiAction class="drawer-profile" @click="openModal(ProfileModal)"><Icon name="user"/>{{operator}}<Icon name="settings"/></UiAction>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
   </div>
 </template>

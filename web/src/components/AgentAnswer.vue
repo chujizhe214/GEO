@@ -19,8 +19,8 @@ const canUseDraft = computed(() => canEdit()
     <span v-if="answer.outcome !== '已回答'" class="status-pill warning">{{ answer.outcome }}</span>
     <AgentReply :text="answer.reply" :animate="animate" @progress="emit('progress')" @done="ready=true; emit('done')" />
     <div v-if="ready" class="agent-answer-details">
-      <details v-if="answer.evidence && answer.evidence.length">
-        <summary>查看 {{ answer.evidence.length }} 项回答依据</summary>
+      <UiFold v-if="answer.evidence && answer.evidence.length">
+        <template #title>查看 {{ answer.evidence.length }} 项回答依据</template>
         <ul>
           <li v-for="item in answer.evidence" :key="`${item.source}-${item.id}`">
             <strong>{{ item.source }} #{{ item.id }} · {{ item.title }}</strong>
@@ -28,10 +28,10 @@ const canUseDraft = computed(() => canEdit()
             <a v-if="/^https:\/\//i.test(item.url || '')" :href="item.url" target="_blank" rel="noopener noreferrer">查看来源</a>
           </li>
         </ul>
-      </details>
-      <button v-if="canUseDraft" class="button agent-knowledge-prompt" type="button" @click="emit('use-draft', answer.id)">
+      </UiFold>
+      <UiAction v-if="canUseDraft" class="button agent-knowledge-prompt" type="button" @click="emit('use-draft', answer.id)">
         保存为草稿
-      </button>
+      </UiAction>
       <p class="form-help">对话 #{{ answer.id }} · {{ answer.task }} · {{ displayTime(answer.createdAt) }}</p>
     </div>
   </div>

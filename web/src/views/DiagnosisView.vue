@@ -35,35 +35,38 @@ function start() {
       <p>完成 3 步配置，约 10 分钟生成首份诊断报告</p>
 
       <div class="form-group">
-        <label class="form-label">01 · 品牌信息</label>
-        <input v-model="brand" class="input" placeholder="输入品牌名称">
-        <div class="form-row" style="margin-top:9px">
-          <select v-model="industry" class="select">
-            <option>美妆个护</option><option>智能家居</option><option>母婴生活</option><option>食品饮料</option>
-          </select>
-          <input v-model="competitor" class="input" placeholder="竞品（选填）">
+        <label class="form-label" for="diagnosis-brand">01 · 品牌信息</label>
+        <UiField id="diagnosis-brand" v-model="brand" aria-label="品牌名称" class="input" placeholder="输入品牌名称"/>
+        <div class="form-row">
+          <WorkSelect v-model="industry" aria-label="所属行业">
+            <WorkOption value="美妆个护">美妆个护</WorkOption><WorkOption value="智能家居">智能家居</WorkOption><WorkOption value="母婴生活">母婴生活</WorkOption><WorkOption value="食品饮料">食品饮料</WorkOption>
+          </WorkSelect>
+          <UiField v-model="competitor" class="input" aria-label="竞品（选填）" placeholder="竞品（选填）"/>
         </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label">02 · 监测范围 <small>已选 {{ selected.length }} 个引擎</small></label>
+        <div class="form-label">02 · 监测范围 <small>已选 {{ selected.length }} 个引擎</small></div>
         <div class="check-grid">
-          <label v-for="engine in engines" :key="engine" class="check-card">
-            <input v-model="selected" class="checkbox" type="checkbox" :value="engine">{{ engine }}
+          <label v-for="engine in engines" :key="engine" class="check-card" :class="{selected: selected.includes(engine)}">
+            <UiChoice v-model="selected" class="checkbox" :value="engine"/>{{ engine }}
           </label>
         </div>
-        <div class="segmented mt-16"><button class="active" type="button">网页端 + APP 端</button><button type="button">仅网页端</button></div>
+        <div class="segmented mt-16" role="group" aria-label="监测终端">
+          <UiAction class="active" type="button">网页端 + APP 端</UiAction>
+          <UiAction type="button">仅网页端</UiAction>
+        </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label">03 · 诊断问题 <small>每行 1 个</small></label>
-        <textarea v-model="questions" class="textarea" rows="4" />
+        <label class="form-label" for="diagnosis-questions">03 · 诊断问题 <small>每行 1 个</small></label>
+        <UiField id="diagnosis-questions" multiline v-model="questions" class="textarea" rows="4" />
         <div class="form-help">留空可由 Agent 根据行业自动挖掘 20 个典型问题</div>
       </div>
 
-      <button class="button primary large" style="width:100%" type="button" @click="start">
+      <UiAction class="button primary large" style="width:100%" type="button" @click="start">
         <Icon name="scan" />开始诊断 · 200 积分
-      </button>
+      </UiAction>
       <p class="form-help" style="text-align:center">诊断结果为原型模拟，不产生真实引擎调用</p>
     </section>
 
@@ -76,8 +79,40 @@ function start() {
       </div>
       <div class="diagnosis-price">
         <span>单次诊断包含 5 引擎 × 2 终端<br>报告与原始快照支持导出</span>
-        <strong>200 <small style="font-size:10px">积分</small></strong>
+        <strong>200 <small>积分</small></strong>
       </div>
     </section>
   </div>
 </template>
+<style scoped>
+.diagnosis-layout{grid-template-columns:minmax(0,1.28fr) minmax(320px,1fr);align-items:start;gap:20px}
+.diagnosis-layout .card{padding:var(--panel-pad);backdrop-filter:var(--glass-blur)}
+.diagnosis-layout .card h2{font-size:18px;line-height:1.5;font-weight:620}
+.diagnosis-layout .card>p{font-size:13px;line-height:1.65;color:var(--muted);margin:4px 0 22px}
+.diagnosis-layout .diagnosis-form>.form-help{margin:12px 0 0}
+.diagnosis-form .form-group{margin-bottom:20px}
+.diagnosis-form .form-label{display:flex;align-items:baseline;justify-content:space-between}
+.diagnosis-form .form-label small{font-size:12px;color:var(--muted)}
+.diagnosis-form .form-row{margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.diagnosis-form .check-grid{grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr))}
+.diagnosis-form .check-card{min-height:44px;font-size:13px;padding:9px 12px;border-radius:14px;border:1px solid var(--glass-stroke);background:var(--glass-subtle);box-shadow:var(--glass-highlight)}
+.diagnosis-form .check-card.selected{background:var(--glass-control);border-color:var(--border);font-weight:500}
+.diagnosis-form .check-card:hover{background:var(--glass-hover)}
+.diagnosis-form .segmented{width:max-content;max-width:100%}
+.diagnosis-form .segmented .ui-action{font-size:13px;padding-inline:12px}
+.diagnosis-layout .diagnosis-preview{color:var(--ink);min-height:auto}
+.diagnosis-preview:before{content:none}
+.diagnosis-feature{margin:0;padding:16px 0;border-top:1px solid var(--line)}
+.diagnosis-feature>span{flex:none;width:40px;height:40px;border-radius:50%;background:var(--glass-control);box-shadow:var(--paper-edge);color:var(--primary)}
+.diagnosis-feature strong{font-size:14px;font-weight:600}
+.diagnosis-feature small,.diagnosis-price span{color:var(--muted);font-size:13px}
+.diagnosis-price{margin-top:10px;gap:10px;border-top-color:var(--line);flex-wrap:wrap}
+.diagnosis-price strong{color:var(--ink);font-size:22px}
+.diagnosis-price small{font-size:13px;font-weight:500}
+@container work (max-width:790px){.diagnosis-layout{grid-template-columns:minmax(0,1fr)}}
+@container work (max-width:420px){
+  .diagnosis-form .form-row{grid-template-columns:minmax(0,1fr)}
+  .diagnosis-form .segmented .ui-action{font-size:12px;padding-inline:7px}
+}
+@media(max-width:900px){.diagnosis-form .segmented .ui-action{min-height:44px}}
+</style>

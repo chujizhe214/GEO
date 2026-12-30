@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 const props = defineProps({
   values: { type: Array, default: () => [] },
-  color: { type: String, default: '#1a73e8' }
+  color: { type: String, default: 'currentColor' }
 })
 
 const geo = computed(() => {

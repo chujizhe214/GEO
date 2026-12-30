@@ -1,5 +1,9 @@
 /* 图标集：保持与旧前端一致，供 <Icon name="..."> 使用 */
 export const iconPaths = {
+  article: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h4"/>',
+  accountSettings: '<circle cx="9" cy="6.5" r="3.2"/><path d="M10 19H2v-1.7c0-3.5 4.8-5 8-4.6"/><circle cx="17.5" cy="16.5" r="3.3"/><path d="M17.5 11.4v1.8m0 6.6v1.8m-4.4-7.7 1.55.93m5.7 3.34 1.55.93m0-5.2-1.55.93m-5.7 3.34-1.55.93"/>',
+  folderOpen: '<path d="M3 18V5c0-.6.4-1 1-1h6l2 3h7c.6 0 1 .4 1 1v2"/><path d="M3 19h15.5l3-9H6z"/>',
+  run: '<path d="M7.5 4.5 18 12 7.5 19.5Z"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M6 8h.1M6 11h.1"/>',
   orbit: '<ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-35 12 12)"/><ellipse cx="12" cy="12" rx="5" ry="10" transform="rotate(-35 12 12)"/><circle cx="12" cy="12" r="1"/>',
   pulseLine: '<path d="M3 10v4m4-7v10m5-14v18m5-15v12m4-8v4"/>',

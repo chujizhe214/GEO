@@ -1,29 +1,29 @@
 /* UI roles inspired by apple-design. Neutral action surfaces distinguish commands from data links. */
 :root {
   color-scheme: light dark;
-  --label: #191a1d;
-  --label-2: #595c64;
-  --placeholder: #626570;
+  --label: #172237;
+  --label-2: #52617a;
+  --placeholder: #65728b;
   --bg-cell: #ffffff;
-  --bg-grouped: #f7f8fa;
+  --bg-grouped: #f5f7fb;
   --fill-2: rgba(85, 87, 94, 0.08);
-  --accent: #007aff;
-  --accent-fill: #1261c4;
-  --accent-text: #1454ac;
-  --primary-dark:#12498e;
-  --primary-soft:#eaf2ff;
+  --accent: #225fe5;
+  --accent-fill: #225fe5;
+  --accent-text: #1b54cc;
+  --primary-dark:#1245b6;
+  --primary-soft:#e9f0ff;
   --teal:#156343;
   --teal-soft:#e6f6ef;
   --orange:#874714;
   --orange-soft:#fff2e3;
   --red:#ab2934;
   --red-soft:#fff0f0;
-  --line:#e5e6e9;
-  --border:#cfd1d6;
-  --selected:#e7e8eb;
+  --line:#e1e6f0;
+  --border:#cbd4e4;
+  --selected:#e7ecf5;
   --toolbar:rgba(255,255,255,.91);
-  --rail:#f7f7f8;
-  --faint:#fafafc;
+  --rail:#fff;
+  --faint:#fafbfe;
   --accent-graphic:#3376df;
   --shadow:0 2px 5px #18191c03;
   --shadow-lg:0 16px 48px #14161b19,0 2px 8px #1718200a;
@@ -36,8 +36,8 @@
   --primary:var(--accent-text);
   --blue:var(--accent-text);
   --blue-soft:var(--primary-soft);
-  --radius:1.125rem;
-  --radius-sm:.7rem;
+  --radius:1rem;
+  --radius-sm:.625rem;
   --pill:999px;
   --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
   --numbers:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
@@ -45,7 +45,7 @@
   --gutter:clamp(26px,3.6vw,62px);
   --content-width:1290px;
   --bar-height:3.875rem;
-  --rail-width:clamp(202px,16vw,242px);
+  --rail-width:clamp(204px,15.5vw,236px);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {

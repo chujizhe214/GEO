@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { changeDate, state } from '@/store'
+import { canOperate, changeDate, state } from '@/store'
 import { openModal } from '@/ui'
 import { computeStability, STABILITY_SERIES, classifyDomainType } from '@/lib/algorithms'
 import PageHeading from '@/components/PageHeading.vue'
@@ -100,22 +100,36 @@ const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES
 </script>
 
 <template>
-  <PageHeading title="洞察分析" desc="按问题统计品牌提及与推荐，结合原始回答核查异常。">
-    <select class="select date-button" aria-label="统计周期" :value="state.date" @change="changeDate($event.target.value)">
-      <option>近 7 天</option><option>近 30 天</option><option>近 90 天</option>
-    </select>
-    <button class="button" type="button" @click="changeDate(state.date)"><Icon name="refresh" />刷新指标</button>
-    <button class="button" type="button" @click="router.push({ name: 'agent' })"><Icon name="agent" />打开 Agent</button>
+  <PageHeading title="洞察分析" desc="核对推荐变化、品牌口碑与引用来源。">
+    <WorkSelect class="period-picker" aria-label="统计周期" :model-value="state.date" @change="changeDate($event)">
+      <WorkOption value="近 7 天">近 7 天</WorkOption><WorkOption value="近 30 天">近 30 天</WorkOption><WorkOption value="近 90 天">近 90 天</WorkOption>
+    </WorkSelect>
+    <UiAction class="button" type="button" @click="changeDate(state.date)"><Icon name="refresh" />刷新指标</UiAction>
+    <UiAction class="button primary" type="button" @click="router.push({ name: 'agent' })"><Icon name="agent" />打开 Agent</UiAction>
   </PageHeading>
 
-  <article v-if="!hasData" class="card">
-    <div class="card-body">
-      <h2 class="card-title">本期暂无真实回答</h2>
-      <p class="form-help">工作台共 {{ questions.length }} 道题，{{ pending.length }} 道待采集。请先配置引擎并采集回答，或调整统计周期。</p>
-      <button class="button primary" type="button" @click="router.push({ name: 'overview' })">前往总览采集</button>
-    </div>
-  </article>
-
+  <template v-if="!hasData">
+    <section class="card empty-insights">
+      <div>
+        <h2>本期暂无可分析的回答</h2>
+        <p>共 {{questions.length}} 个问题，{{pending.length}} 个待采集。可切换统计周期，或在品牌总览查看采集情况。</p>
+      </div>
+      <RouterLink class="button" to="/overview">{{ canOperate() ? '前往总览采集' : '查看品牌总览' }}<Icon name="arrow" :size="16"/></RouterLink>
+    </section>
+    <section v-if="pending.length" class="card pending-list">
+      <header>
+        <h2 class="card-title">待采集问题 <span>{{pending.length}}</span></h2>
+        <RouterLink to="/monitoring" @click="state.monitorTab='排名监测'">查看全部<Icon name="arrow" :size="16"/></RouterLink>
+      </header>
+      <article v-for="q in pending.slice(0,5)" :key="q.id">
+        <span class="question-id">Q{{q.id}}</span>
+        <div class="question-copy"><p>{{q.text}}</p><small v-if="q.category">{{q.category}}</small></div>
+        <RouterLink v-if="canOperate()" :to="{name:'bench',query:{question:q.id}}">
+          选择模型<Icon name="chevron" :size="16"/>
+        </RouterLink>
+      </article>
+    </section>
+  </template>
   <template v-else>
     <article class="card report">
       <header>
@@ -124,21 +138,21 @@ const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES
       </header>
       <ol>
         <li v-for="item in findings" :key="item.label">
-          <span class="section-label">{{ item.label }}</span>
+          <span class="observation-type">{{ item.label }}</span>
           <div>
             <h3>{{ item.title }}</h3>
             <p>{{ item.detail }}</p>
           </div>
-          <button type="button" class="table-action" @click="inspect(item)">{{ item.action }} <Icon name="chevron" :size="14" /></button>
+          <UiAction type="button" class="table-action" @click="inspect(item)">{{ item.action }} <Icon name="chevron" :size="14" /></UiAction>
         </li>
       </ol>
       <footer v-if="movement">{{ movement }}</footer>
     </article>
 
-    <article v-if="stability" class="card mt-16">
+    <article v-if="stability" class="card mt-16 source-health">
       <div class="card-header">
         <div>
-          <h2 class="card-title"><Icon name="activity" :size="16" />信源结构稳定性</h2>
+          <h2 class="card-title">信源结构稳定性</h2>
           <p class="card-subtitle">11-10 至 11-17 · {{ stability.dayTransitions }} 次日间跳变 · 集合距离与份额距离双指标</p>
         </div>
         <span class="status-pill" :class="stability.score >= 80 ? 'success' : stability.score >= 60 ? 'info' : 'warning'">
@@ -168,7 +182,7 @@ const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES
               <strong>检测到异常跳变：{{ stability.anomaly.from }} → {{ stability.anomaly.to }}</strong>
               <p>份额偏移 {{ stability.anomaly.weightedDist }}，为日均 {{ stability.weightedVolatility }} 的
                 {{ (stability.anomaly.weightedDist / stability.weightedVolatility).toFixed(1) }} 倍，超出随机波动区间，判定为信源结构突变。</p>
-              <button class="table-action" type="button" @click="openModal(StabilityModal, { stability })">查看逐日归因 →</button>
+              <UiAction class="table-action" type="button" @click="openModal(StabilityModal, { stability })">查看逐日归因 <Icon name="arrow" :size="16"/></UiAction>
             </template>
             <template v-else>
               <strong>未发现异常跳变</strong>
@@ -179,11 +193,11 @@ const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES
       </div>
     </article>
 
-    <details class="card breakdown">
-      <summary>模型与引用明细　<small>{{ engines.length }} 个引擎 · {{ channels.length }} 类引用渠道</small></summary>
+    <UiFold class="card breakdown">
+      <template #title>模型与引用明细　<small>{{ engines.length }} 个引擎 · {{ channels.length }} 类引用渠道</small></template>
       <div class="tables">
         <div class="table-wrap">
-          <table>
+          <UiTable>
             <thead><tr><th>引擎</th><th>回答数</th><th>可见性 / 100</th></tr></thead>
             <tbody>
               <tr v-for="row in engines" :key="row.name">
@@ -191,10 +205,10 @@ const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES
               </tr>
               <tr v-if="!engines.length"><td colspan="3">尚无引擎数据</td></tr>
             </tbody>
-          </table>
+          </UiTable>
         </div>
         <div class="table-wrap">
-          <table>
+          <UiTable>
             <thead><tr><th>渠道类型</th><th>引用次数</th><th>占比</th></tr></thead>
             <tbody>
               <tr v-for="row in channels" :key="row.type">
@@ -202,42 +216,85 @@ const stability = computed(() => (state.demo ? computeStability(STABILITY_SERIES
               </tr>
               <tr v-if="!channels.length"><td colspan="3">尚未解析到引用源</td></tr>
             </tbody>
-          </table>
-          <button v-if="channels.length" class="table-action" @click="router.push({name:'attribution'})">查看归因明细 →</button>
+          </UiTable>
+          <UiAction v-if="channels.length" class="table-action" @click="router.push({name:'attribution'})">查看归因明细 <Icon name="arrow" :size="16"/></UiAction>
         </div>
       </div>
-    </details>
+    </UiFold>
     <div v-if="state.demo" class="demo-note mt-16"><Icon name="info" />本页使用内置样例演示规则，不代表真实采集结果。</div>
   </template>
 </template>
 
 <style scoped>
-.report,.breakdown{padding:0 clamp(15px,1.8vw,22px);font-variant-numeric:tabular-nums}
-.report header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:16px 0}
-.report header span,.report footer,.report p,.breakdown small{font-size:13px;color:var(--muted);line-height:1.7}
-.report ol{list-style:none;margin:0;padding:0}
-.report li{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:16px;align-items:baseline;padding:18px 0;border-top:1px solid var(--line)}
-.section-label{justify-self:start;background:var(--surface-soft);border-radius:var(--radius-sm);padding:3px 9px;font-size:12px;color:var(--muted);line-height:1.6}
-.report h3{font-size:15px;font-weight:600;line-height:1.5;margin:0}
-.report p{margin:5px 0 0}
-.report .table-action{display:inline-flex;align-items:center;gap:3px;font-size:13px}
-.report .table-action .icon{height:14px;width:14px}
-.report footer{border-top:1px solid var(--line);padding:14px 0}
-.stability{display:grid;grid-template-columns:132px minmax(0,1fr) minmax(0,1.15fr);gap:24px;align-items:center}
-.stability-score{text-align:center}
-.stability-score strong{font-size:30px;font-weight:600;line-height:1.3}
-.measures{display:grid;gap:14px}
-.assessment{padding:14px 16px;font-size:13px;line-height:1.7;background:var(--surface-soft);border-radius:var(--radius-sm)}
-.assessment p{color:var(--muted);margin:4px 0}
-.breakdown{margin-top:16px}
-.breakdown summary{font-size:14px;font-weight:600;cursor:pointer;padding:16px 0}
-.breakdown small{font-weight:400;font-size:12px}
-.tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start;padding-bottom:16px}
-.tables .table-action{margin-top:10px}
-@media(max-width:920px){
- .tables,.stability{grid-template-columns:minmax(0,1fr)}
- .report li{grid-template-columns:1fr auto;gap:8px;padding:15px 0}
- .report li>div{grid-column:1/-1;grid-row:2}
- .report .table-action{grid-area:1/2;min-height:30px}
+.empty-insights, .pending-list, .report, .breakdown, .source-health {
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)
+}
+.empty-insights, .report header, .pending-list :is(header, article) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.empty-insights { padding: var(--panel-pad, 24px) }
+.empty-insights h2, .pending-list .card-title, .report .card-title { font-size: 17px; margin: 0; font-weight: 600; line-height: 1.5 }
+.empty-insights p, .report p, .report footer, .report header span, .pending-list small, .breakdown small {
+  margin: 4px 0 0;
+  line-height: 1.7;
+  font-size: 13px;
+  color: var(--muted);
+}
+.empty-insights a, .pending-list a, .table-action { display: inline-flex; align-items: center; gap: 5px }
+.pending-list a { color: var(--primary); font-size: 14px; font-weight: 550; text-decoration: none }
+.pending-list header a:hover { text-decoration: underline }
+.pending-list article a, .report li .table-action, .empty-insights a.button {
+  border:1px solid var(--glass-stroke);border-radius:var(--pill);background:var(--glass-control);
+  box-shadow:var(--glass-highlight),0 2px 8px rgb(0 0 0 / .045);text-decoration:none
+}
+.pending-list article a, .report li .table-action { padding:6px 12px;font-size:13px;font-weight:500 }
+.pending-list article a:hover, .report li .table-action:hover, .empty-insights a.button:hover { background:var(--glass-hover);border-color:var(--border) }
+.pending-list, .breakdown { margin-top: 16px }
+.pending-list, .report, .breakdown { padding: 0 var(--panel-pad, 24px) }
+.pending-list header, .report header { padding: 18px 0 }
+.pending-list .card-title span, .question-id, .observation-type {
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--glass-control);border-radius:var(--pill);border:1px solid var(--glass-stroke);
+  padding:2px 9px;color:var(--muted);font-size:12px;font-weight:500
+}
+.pending-list .card-title span { margin-left: 4px; vertical-align:2px }
+.pending-list article, .report li { padding: 16px 0; border-top: 1px solid var(--line) }
+.question-id { min-width: 42px; font-family:var(--mono) }
+.question-copy { flex: 1; min-width: 0 }
+.question-copy p { margin: 0; font-size: 14px; line-height: 1.65 }
+.report ol { list-style: none; margin: 0; padding: 0 }
+.report li { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; gap: 16px }
+.observation-type { justify-self:start }
+.report h3 { font-size: 15px; font-weight: 600; line-height: 1.5; margin: 0 }
+.report footer { border-top: 1px solid var(--line); padding: 14px 0; margin: 0 }
+.stability { display: grid; grid-template-columns: 132px minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; align-items: center }
+.stability-score strong { font-size: 30px; font-weight: 600; line-height: 1.3 }
+.measures { display: grid; gap: 14px }
+.assessment { padding: 14px 16px; font-size: 13px; line-height: 1.7; background: var(--glass-control); border-radius:16px;box-shadow:var(--paper-edge) }
+.assessment p { color: var(--muted); margin: 4px 0 }
+.breakdown :deep(.fold-title) { font-size: 15px; font-weight: 600; padding: 18px 0 }
+.breakdown small { font-weight: 400 }
+.tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; padding-bottom: 16px }
+.tables .table-wrap{min-width:0;border-radius:16px;background:var(--glass-subtle)}
+.tables .table-action { margin-top: 10px }
+@container work (max-width: 800px) {
+  .tables, .stability { grid-template-columns: minmax(0, 1fr) }
+  .source-health .card-header { flex-wrap: wrap }
+}
+@container work (max-width: 580px) {
+  .pending-list article { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: baseline; padding: 14px 0 }
+  .pending-list article a { grid-column: 2; justify-self: start }
+  .report li { grid-template-columns: 1fr auto; gap: 0 10px; padding: 6px 0 16px }
+  .report li > div { grid-column: 1/-1; grid-row: 2 }
+  .report .table-action { grid-area: 1/2 }
+  .breakdown small { display: block }
+}
+@media (max-width: 900px) {
+  .pending-list a, .empty-insights a, .table-action, .breakdown :deep(.fold-title) { min-height: 44px; min-width: 44px }
 }
 </style>

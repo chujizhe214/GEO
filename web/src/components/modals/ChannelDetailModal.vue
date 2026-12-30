@@ -9,15 +9,15 @@ defineProps({ channel: { type: Object, required: true } })
 <template>
   <ModalShell :title="`${channel.name} · 渠道表现`" subtitle="近 30 天 AI 引用与发布数据">
     <div class="grid grid-3">
-      <div class="metric-card" style="background:var(--surface-soft)">
+      <div class="metric-card">
         <small class="muted">AI 引用</small>
         <div class="metric-value" style="margin-top:8px">{{ channel.type === '自有渠道' ? '—' : channel.citations }}<small>次</small></div>
       </div>
-      <div class="metric-card" style="background:var(--surface-soft)">
+      <div class="metric-card">
         <small class="muted">出稿率</small>
         <div class="metric-value" style="margin-top:8px">{{ channel.rate }}</div>
       </div>
-      <div class="metric-card" style="background:var(--surface-soft)">
+      <div class="metric-card">
         <small class="muted">单篇价格</small>
         <div class="metric-value" style="margin-top:8px">¥{{ money(channel.price) }}</div>
       </div>
@@ -30,7 +30,7 @@ defineProps({ channel: { type: Object, required: true } })
       </p>
     </div>
     <template #footer>
-      <button class="button" type="button" @click="closeModal">关闭</button>
+      <UiAction class="button" type="button" @click="closeModal">关闭</UiAction>
     </template>
   </ModalShell>
 </template>

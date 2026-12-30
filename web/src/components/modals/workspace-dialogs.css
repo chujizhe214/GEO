@@ -1,0 +1,71 @@
+/* Dialog content is portalled outside the workspace. Keep landing dialogs unchanged. */
+body[data-workspace-theme] .dialog-pane .modal-body {
+  overflow-wrap: anywhere;
+}
+body[data-workspace-theme] .modal-body :is(.brand-option,.notification-item,.engine-setup,.wallet-card,.report-score,.metric-card,.evidence-card,.check-card) {
+  min-width: 0;
+  background: var(--glass-panel);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: var(--glass-highlight),0 2px 10px rgb(0 0 0 / .035);
+  color: var(--ink);
+}
+body[data-workspace-theme] .modal-body :is(.notification-item,.engine-setup)+:is(.notification-item,.engine-setup) {
+  margin-top: 10px;
+}
+body[data-workspace-theme] .modal-body :is(.notification-item,.evidence-card,.brand-option,.risk-card) strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+body[data-workspace-theme] .modal-body :is(.notification-item,.evidence-card,.wallet-card,.risk-card,.report-score) p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+body[data-workspace-theme] .modal-body .risk-card {
+  border-radius: 14px;
+  border-left-width: 2px;
+}
+body[data-workspace-theme] .modal-body .brand-option:is(.active,:hover),
+body[data-workspace-theme] .command-results .command-item:is(:first-child,:hover,:focus-visible) {
+  background: var(--glass-hover);
+  box-shadow: var(--paper-edge),var(--glass-shadow);
+}
+body[data-workspace-theme] .brand-option.active {
+  border-color: var(--border);
+}
+body[data-workspace-theme] .command-results .command-item .muted {
+  border-radius: 50%;
+  background: var(--glass-control);
+  box-shadow: var(--paper-edge);
+}
+body[data-workspace-theme] .command-search .ui-field {
+  --md-outlined-text-field-container-shape: 22px;
+}
+body[data-workspace-theme] .modal-body .table-wrap {
+  border-radius: 16px;
+  background: var(--glass-panel);
+  border: 1px solid var(--glass-stroke);
+}
+body[data-workspace-theme] .modal-body .table-wrap th {
+  background: var(--glass-control);
+  color: var(--muted);
+  font-size: 13px;
+}
+body[data-workspace-theme] .modal-body .table-wrap td {font-size: 13px}
+body[data-workspace-theme] .modal-body .table-wrap tr:last-child td {border-bottom: none}
+body[data-workspace-theme] .modal-body .wallet-card .card-subtitle {color: var(--muted)}
+body[data-workspace-theme] .modal-body .metric-card .metric-value {font-size: 24px;font-weight:600}
+body[data-workspace-theme] .modal-body .report-score .score-ring {
+  background: conic-gradient(var(--primary) 0 72%,var(--line) 72%);
+  flex: none;
+}
+body[data-workspace-theme] .modal-body .report-score .score-ring:after {background: var(--surface)}
+body[data-workspace-theme] .modal-body .form-row > * {min-width:0}
+body[data-workspace-theme] .modal-body .form-group .ui-field+.form-label {margin-top:16px}
+@media(max-width:600px){
+  body[data-workspace-theme] .modal-body .report-score {flex-direction:column;gap:14px;text-align:center}
+  body[data-workspace-theme] .modal-body :is(.engine-setup,.notification-item,.wallet-card,.report-score,.metric-card,.evidence-card,.check-card) {padding:12px}
+  body[data-workspace-theme] .modal-body .table-action {min-height:44px}
+}

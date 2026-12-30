@@ -19,8 +19,8 @@ const coords = computed(() => series.value.map(d => d.x + ',' + d.y).join(' '))
     <div class="card-header">
       <div><h2 class="card-title">采集趋势</h2><p class="card-subtitle">{{ points.length }} 个采样日</p></div>
       <div class="trend-toggle">
-        <button :aria-pressed="!volume" @click="volume=false">问题提及率</button>
-        <button :aria-pressed="volume" @click="volume=true">回答量</button>
+        <UiAction :aria-pressed="!volume" @click="volume=false">问题提及率</UiAction>
+        <UiAction :aria-pressed="volume" @click="volume=true">回答量</UiAction>
       </div>
     </div>
     <div class="plot" v-if="points.length">

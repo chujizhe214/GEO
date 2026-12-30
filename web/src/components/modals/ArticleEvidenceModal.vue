@@ -19,7 +19,7 @@ defineProps({
     </div>
     <p v-else>暂无关联依据。</p>
     <template #footer>
-      <button class="button" type="button" @click="closeModal">关闭</button>
+      <UiAction class="button" type="button" @click="closeModal">关闭</UiAction>
     </template>
   </ModalShell>
 </template>

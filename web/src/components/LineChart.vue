@@ -15,7 +15,7 @@ const props = defineProps({
 const W = 720
 const H = 250
 const L = 38
-const R = 14
+const R = 22
 const T = 14
 const B = 30
 const pw = W - L - R
@@ -72,18 +72,18 @@ const zones = computed(() => props.labels.map((label, index) => {
       </linearGradient>
     </defs>
     <g v-for="line in gridLines" :key="line.label">
-      <line :x1="L" :y1="line.y" :x2="W - R" :y2="line.y" stroke="#e8eaed" />
-      <text :x="L - 9" :y="line.y + 3" text-anchor="end" font-size="9" fill="#80868b">{{ line.label }}</text>
+      <line :x1="L" :y1="line.y" :x2="W - R" :y2="line.y" stroke="var(--line)" />
+      <text :x="L - 9" :y="line.y + 3" text-anchor="end" font-size="12" fill="var(--muted)">{{ line.label }}</text>
     </g>
     <text v-for="(label, index) in labels" :key="label" :x="xOf(index)" :y="H - 8"
-          text-anchor="middle" font-size="9" fill="#80868b">{{ label }}</text>
+          text-anchor="middle" font-size="12" fill="var(--muted)">{{ label }}</text>
 
     <g v-for="(line, index) in lines" :key="`line-${index}`">
       <path v-if="line.area" :d="line.area" :fill="`url(#${gradientId})`" />
       <path :d="line.path" fill="none" :stroke="line.color" :stroke-width="line.width"
-            stroke-linecap="round" stroke-linejoin="round" />
+            :stroke-dasharray="index===0 ? null : '6 4'" stroke-linecap="round" stroke-linejoin="round" />
       <circle v-for="(dot, dotIndex) in line.dots" :key="dotIndex" :cx="dot.x" :cy="dot.y" :r="dot.r"
-              fill="#fff" :stroke="line.color" stroke-width="2" />
+              fill="var(--surface)" :stroke="line.color" stroke-width="2" />
     </g>
 
     <g v-for="zone in zones" :key="`zone-${zone.label}`" class="chart-hover">
@@ -91,11 +91,11 @@ const zones = computed(() => props.labels.map((label, index) => {
       <line class="chart-guide" :x1="zone.x" :y1="T" :x2="zone.x" :y2="T + ph"
             stroke="#9aa0a6" stroke-width="1" stroke-dasharray="3 3" />
       <g class="chart-tip">
-        <rect :x="zone.tipX" :y="T + 2" :width="zone.tipW" :height="zone.tipH" rx="6" fill="#202124" />
-        <text :x="zone.tipX + 10" :y="T + 16" font-size="9" fill="#bdc1c6">{{ zone.label }}</text>
+        <rect :x="zone.tipX" :y="T + 2" :width="zone.tipW" :height="zone.tipH" rx="6" fill="var(--surface)" stroke="var(--border)" />
+        <text :x="zone.tipX + 10" :y="T + 16" font-size="11" fill="var(--muted)">{{ zone.label }}</text>
         <g v-for="(value, seriesIndex) in zone.values" :key="seriesIndex">
           <circle :cx="zone.tipX + 13" :cy="T + 26.5 + seriesIndex * 14" r="2.5" :fill="series[seriesIndex].color" />
-          <text :x="zone.tipX + 20" :y="T + 29 + seriesIndex * 14" font-size="9.5" fill="#ffffff">{{ value }}</text>
+          <text :x="zone.tipX + 20" :y="T + 29 + seriesIndex * 14" font-size="11" fill="var(--ink)">{{ value }}</text>
         </g>
       </g>
     </g>

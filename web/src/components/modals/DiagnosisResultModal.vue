@@ -38,13 +38,13 @@ function subscribe() {
       </div>
     </div>
     <div class="grid grid-3">
-      <div class="metric-card" style="background:var(--surface-soft)">
+      <div class="metric-card">
         <small class="muted">品牌提及率</small><div class="metric-value" style="margin-top:8px">58.6<small>%</small></div>
       </div>
-      <div class="metric-card" style="background:var(--surface-soft)">
+      <div class="metric-card">
         <small class="muted">平均推荐排名</small><div class="metric-value" style="margin-top:8px">3.2<small>位</small></div>
       </div>
-      <div class="metric-card" style="background:var(--surface-soft)">
+      <div class="metric-card">
         <small class="muted">有效引用源</small><div class="metric-value" style="margin-top:8px">86<small>个</small></div>
       </div>
     </div>
@@ -57,8 +57,8 @@ function subscribe() {
       <p>先补齐 2 篇成分与屏障周期科普，再通过权威媒体和问答社区建立高采信信源，7 天后复测。</p>
     </div>
     <template #footer>
-      <button class="button" type="button" @click="closeModal"><Icon name="download" />导出完整报告</button>
-      <button class="button primary" type="button" @click="subscribe">开启持续监测</button>
+      <UiAction class="button" type="button" @click="closeModal"><Icon name="download" />导出完整报告</UiAction>
+      <UiAction class="button primary" type="button" @click="subscribe">开启持续监测</UiAction>
     </template>
   </ModalShell>
 </template>

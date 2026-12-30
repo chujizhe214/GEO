@@ -1,4 +1,6 @@
 <script setup>
+import Icon from '@/components/Icon.vue'
+import { confirmAction } from '@/lib/confirm'
 import { apiCall } from '@/api'
 import { ref } from 'vue'
 import { canOperate, saveQuestions, state } from '@/store'
@@ -9,7 +11,7 @@ const values = ref((state.questions || []).map(question => question.text).join('
 const busy = ref(false)
 
 async function generate() {
-  if (!confirm('将品牌名、行业发给 DeepSeek 生成候选问题。会产生一次 API 调用费用，保存前可修改。')) return
+  if (!await confirmAction('生成候选问题', '将品牌名、行业发给 DeepSeek 生成候选问题。会产生一次 API 调用费用，保存前可修改。', '确认生成')) return
   busy.value = true
   try {
     const rows = await apiCall('/api/topics', { method: 'POST', body: JSON.stringify({ brandId: state.brand.id, confirmed: true }) })
@@ -35,13 +37,18 @@ async function save() {
 </script>
 
 <template>
-  <ModalShell title="配置监控问题" subtitle="保留的提问沿用原有监测结果，新问题显示为待采集。">
-    <label class="form-label" for="monitor-questions">监控问题集（每行一条，最多 100 条）</label>
-    <textarea id="monitor-questions" v-model="values" class="textarea" rows="9" />
-    <button type="button" class="button" :disabled="busy" @click="generate">AI 补充候选问题</button>
+  <ModalShell title="配置监测问题" subtitle="保留的提问沿用原有监测结果，新问题显示为待采集。">
+    <label class="form-label" for="monitor-questions">监测问题集（每行一条，最多 100 条）</label>
+    <UiField multiline id="monitor-questions" v-model="values" class="textarea" rows="9"/>
+    <UiAction type="button" class="button soft" :disabled="busy" @click="generate">
+      <Icon name="agent"/>AI 补充候选问题
+    </UiAction>
     <template #footer>
-      <button class="button" type="button" @click="closeModal">取消</button>
-      <button class="button primary" type="button" :disabled="busy" @click="save">保存问题</button>
+      <UiAction class="button" type="button" @click="closeModal">取消</UiAction>
+      <UiAction class="button primary" type="button" :disabled="busy" @click="save">保存问题</UiAction>
     </template>
   </ModalShell>
 </template>
+<style scoped>
+#monitor-questions {margin-bottom:14px}
+</style>

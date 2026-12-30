@@ -43,17 +43,17 @@ async function check() {
         <p class="def-meta">05　{{state.brand.name}} · 隔离副本　/　本机 BGE　/　不调用云端模型</p>
         <h1>不相关的问题，会被影响吗？</h1>
       </div>
-      <select v-model="selected" class="def-select" :disabled="checking || busy" aria-label="回退测试资料">
-        <option v-for="p in home.plans" :key="p.id" :value="p.id">{{p.vehicle}} · 改写 #{{p.study}}</option>
-      </select>
+      <WorkSelect v-model="selected" class="def-picker" :disabled="checking || busy" aria-label="回退测试资料">
+        <WorkOption v-for="p in home.plans" :key="p.id" :value="p.id">{{p.vehicle}} · 改写 #{{p.study}}</WorkOption>
+      </WorkSelect>
     </div>
     <p class="def-intro">临时替换一份资料，用冻结的无关问题重查。如果原本落选的文档进入前 {{version?.k}}，Agent 会恢复原文并再次检索。</p>
     <div class="def-panel">
       <div class="def-line">
         <h2>{{version?.vehicle}}　·　{{proof?'改写 V'+proof.version:'改写候选'}}</h2>
-        <button v-if="canOperate()" class="def-primary" :disabled="busy || checking" @click="check">
+        <UiAction v-if="canOperate()" variant="filled" class="def-primary" :disabled="busy || checking" @click="check">
           {{checking?'正在检索与复查…':proof?'重新检查':'运行回退检查'}} <Icon name="refresh"/>
-        </button>
+        </UiAction>
       </div>
       <p v-if="!canOperate()">本机检查需要运营账号。</p>
       <p v-if="failure" class="def-error" role="alert">{{failure}}</p>

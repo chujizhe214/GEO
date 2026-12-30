@@ -26,14 +26,15 @@ const web = url => /^https?:\/\//i.test(url || '')
 function leave() {
   if (!showing.value) return
   showing.value = false
-  window.removeEventListener('keydown', key)
+  window.removeEventListener('keydown', key, true)
   nextTick(() => presentButton.value?.focus({preventScroll:true}))
 }
 
 function key(e) {
+  if (document.querySelector('.pick-anchor.active,.dialog-pane')) return
   if (e.key === 'Escape') leave()
   if (e.key !== 'Tab' || !sheet.value) return
-  const controls = [...sheet.value.querySelectorAll('button,select,summary,a[href],.output')]
+  const controls = [...sheet.value.querySelectorAll('button,.material-action,input[role=combobox],a[href],.output')]
     .filter(el => !el.disabled && el.getClientRects().length)
   const first = controls[0], last = controls.at(-1)
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
@@ -41,7 +42,7 @@ function key(e) {
 }
 async function present() {
   showing.value = true
-  window.addEventListener('keydown', key)
+  window.addEventListener('keydown', key, true)
   await nextTick()
   sheet.value.scrollTop = 0
   exitButton.value?.focus({preventScroll:true})
@@ -65,10 +66,13 @@ const columns = computed(() => report.value
     })
   : [])
 const sourceId = (side, key) => 'evidence-' + props.run.id + '-' + side + '-' + key
-function openSource(side, key) {
+async function openSource(side, key) {
   const source = document.getElementById(sourceId(side, key))
   if (!source || !sheet.value?.contains(source)) return
-  source.closest('details').open = true
+  for (let node=source.parentElement; node; node=node.parentElement) {
+    if (node.classList.contains('fold-panel')) node.dispatchEvent(new Event('reveal'))
+  }
+  await nextTick()
   source.focus({preventScroll:true})
   source.scrollIntoView({block:'start'})
 }
@@ -83,7 +87,7 @@ function openSource(side, key) {
         <span>受控实验 #{{run.id}}</span>
         <small>{{plan.vehicle}}　每组取前 {{plan.k}} 条</small>
       </div>
-      <button ref="exitButton" class="button" @click="leave"><Icon name="close"/>退出演示 <kbd>Esc</kbd></button>
+      <UiAction ref="exitButton" class="button" @click="leave"><Icon name="close"/>退出演示 <kbd>Esc</kbd></UiAction>
     </header>
 
     <article class="experiment-report">
@@ -94,8 +98,8 @@ function openSource(side, key) {
           <small>{{displayTime(run.startedAt)}}　{{run.model}}　{{run.calls}} 次请求</small>
         </div>
         <div class="tags">
-          <button v-if="run.finishedAt && report" class="button small export" @click="exportTrial(sheet,run,plan)"><Icon name="download"/>导出实验</button>
-          <button v-if="!showing && report" ref="presentButton" class="button small primary" @click="present"><Icon name="expand"/>答辩模式</button>
+          <UiAction v-if="run.finishedAt && report" class="button small export" @click="exportTrial(sheet,run,plan)"><Icon name="download"/>导出实验</UiAction>
+          <UiAction v-if="!showing && report" ref="presentButton" class="button small primary" @click="present"><Icon name="expand"/>答辩模式</UiAction>
         </div>
       </div>
       <h4 v-if="run.question" class="trial-question">{{run.question}}</h4>
@@ -103,7 +107,7 @@ function openSource(side, key) {
       <div class="editor-note" aria-live="polite" :class="{rejected:['ERROR','REJECT','ROLLBACK','REVERT'].includes(run.action),passed:['ACCEPT','ACTIVATE'].includes(run.action)}">
         <b><Icon :name="run.mode==='MANUAL'?'user':'orbit'"/>{{run.mode==='MANUAL'?'运营':'Agent'}} {{action || run.status}}</b>
         <span>{{run.reason || '正在检索并核对材料，结果将保留在这条记录中。'}}</span>
-        <small :title="run.digest">本机受控　{{report?.order || run.status}}　{{run.digest.slice(0,8)}}</small>
+        <small :data-hint="run.digest">本机受控　{{report?.order || run.status}}　{{run.digest.slice(0,8)}}</small>
         <div class="audit-key" v-if="report?.audit">
           <strong>{{report.audit.pass?'复核通过':'复核未通过'}}</strong>{{report.audit.reason}}
         </div>
@@ -141,48 +145,48 @@ function openSource(side, key) {
                 <small>有效引用　{{arm.answer.cited.join('、') || '无'}}　{{arm.result.supported?'产品与目标引用同段':''}}</small>
                 <span v-if="arm.answer.invalid.length" class="warn">　无效编号 {{arm.answer.invalid.join('、')}}</span>
               </p>
-              <details v-if="arm.answer">
-                <summary>查看回答原文</summary>
+              <UiFold v-if="arm.answer">
+                <template #title>查看回答原文</template>
                 <div class="answer raw-answer">{{arm.answer.answer}}</div>
-              </details>
-              <details>
-                <summary>{{arm.answer?'送入模型的资料':'检索入选资料'}}　{{arm.hits.length}} 条</summary>
+              </UiFold>
+              <UiFold>
+                <template #title>{{arm.answer?'送入模型的资料':'检索入选资料'}}　{{arm.hits.length}} 条</template>
                 <div v-for="h in arm.hits" :key="h.passage.key" class="source" tabindex="-1" :id="sourceId(i,h.passage.key)">
                   <b>{{h.passage.key}}　{{h.passage.title}}</b><br><small>{{h.score.toFixed(5)}}　{{h.passage.kind}}</small>
                   <p>{{h.passage.text}}</p>
-                  <details v-if="h.passage.indexText" class="search-key">
-                    <summary>查看命中的检索文本（仅用于匹配）</summary>
+                  <UiFold v-if="h.passage.indexText" class="search-key">
+                    <template #title>查看命中的检索文本（仅用于匹配）</template>
                     <p>{{h.passage.indexText}}</p>
-                  </details>
+                  </UiFold>
                   <a v-if="web(h.passage.url)" :href="h.passage.url" target="_blank" rel="noopener noreferrer">查阅来源 ↗</a>
                 </div>
-              </details>
+              </UiFold>
             </div>
           </section>
         </div>
 
         <section v-if="report.audit?.refs.length" class="audit">
-          <details>
-            <summary>核查模型复核所用原文　{{report.audit.refs.join('、')}}</summary>
+          <UiFold>
+            <template #title>核查模型复核所用原文　{{report.audit.refs.join('、')}}</template>
             <p v-for="f in plan.facts.filter(s=>report.audit.refs.includes(s.id))" :key="f.id">
               <a v-if="web(f.url)" :href="f.url" target="_blank" rel="noopener noreferrer">{{f.id}}　{{f.publisher}}</a>
               <b v-else>{{f.id}}　{{f.publisher}}</b>　{{f.excerpt}}
             </p>
-          </details>
+          </UiFold>
         </section>
         <slot name="rounds"/>
-        <details class="reasoning" open>
-          <summary>Agent 决策过程　{{report.trace.length}} 步</summary>
+        <UiFold class="reasoning" open>
+          <template #title>Agent 决策过程　{{report.trace.length}} 步</template>
           <ol><li v-for="t in report.trace" :key="t">{{t}}</li></ol>
           <p class="muted-text">产品也可能因排除或对比被提及。位次只取以产品开头的明确编号条目，仍需人工判断。</p>
           <p class="muted-text">对照题　{{plan.control}}　只检查候选入选变化。受控回答不能推断公网推荐率，复核结论也需核验。</p>
-        </details>
+        </UiFold>
       </template>
     </article>
 
-    <article v-if="report && !plan.draftLabel" class="title-study">
+    <article v-if="report && !plan.draftLabel" class="title-study" :data-threshold="threshold">
       <div class="lineup"><h3>标题对照</h3>
-        <label>入选范围　前 <select class="input" v-model="threshold"><option v-for="n in [1,3,4,5,10,20]" :key="n" :value="n">{{n}}</option></select> 条</label>
+        <label>入选范围　前 <WorkSelect class="field-select" v-model="threshold"><WorkOption v-for="n in [1,3,4,5,10,20]" :key="n" :value="n">{{n}}</WorkOption></WorkSelect> 条</label>
       </div>
       <div class="vs">
         <div v-for="(title,i) in [plan.forumTitle,plan.candidateTitle]" :key="i" class="tinted title-arm" :class="{candidate:i}">
@@ -194,10 +198,10 @@ function openSource(side, key) {
         </div>
       </div>
       <p class="muted-text">仅标题使用明确引用的网址，固定正文使用同一版正文与冻结的网页摘录。此处只切换显示阈值，主实验始终取前 {{plan.k}} 条。</p>
-      <details v-if="report.titles">
-        <summary>最相关的网页标题</summary>
+      <UiFold v-if="report.titles">
+        <template #title>最相关的网页标题</template>
         <ol><li v-for="p in report.titles.nearest" :key="p.url"><a v-if="web(p.url)" :href="p.url" target="_blank" rel="noopener noreferrer">{{p.title}}</a><span v-else>{{p.title}}</span></li></ol>
-      </details>
+      </UiFold>
     </article>
   </div>
 </template>

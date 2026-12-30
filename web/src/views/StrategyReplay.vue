@@ -24,14 +24,14 @@ const sum=key=>replay.value.reduce((s,r)=>s+r[key],0)
   <p v-if="dates.length<2" class="notice">当前快照不足两个采集日，不计算跨日覆盖率。可以在多模型监测中继续采集，用新的改写实验准备下一版本。</p>
   <template v-else>
    <div class="tags">
-    <label>从 <select class="input" v-model="cut"><option v-for="d in dates.slice(1)" :key="d">{{d}}</option></select> 起验证</label>
-    <label>每个平台跟踪 <select class="input" v-model="limit"><option v-for="n in [1,2,3,4,5,6,8,10]" :key="n" :value="n">{{n}}</option></select> 个网址</label>
+    <label>从 <WorkSelect class="field-select" v-model="cut"><WorkOption v-for="d in dates.slice(1)" :key="d" :value="d">{{d}}</WorkOption></WorkSelect> 起验证</label>
+    <label>每个平台跟踪 <WorkSelect class="field-select" v-model="limit"><WorkOption v-for="n in [1,2,3,4,5,6,8,10]" :key="n" :value="n">{{n}}</WorkOption></WorkSelect> 个网址</label>
    </div>
    <div class="lab-metrics coverage-meters" v-if="replay.length">
     <div v-for="[hits,total,label] in [['covered','n','至少命中一个网址的回答'],['hits','links','命中的引用条目']]" :key="hits">
       <small>{{label}}</small>
       <strong><b>{{sum(total) ? (100 * sum(hits) / sum(total)).toFixed(1)+'%' : '—'}}</b><small>{{sum(hits)}} / {{sum(total)}}</small></strong>
-      <progress v-if="sum(total)" :value="sum(hits)" :max="sum(total)" :aria-label="label"/>
+      <md-linear-progress v-if="sum(total)" :value.prop="sum(hits)" :max.prop="sum(total)" :aria-label="label"/>
     </div>
    </div>
    <p v-else>所选日期两侧没有同平台样本。</p>
@@ -42,9 +42,9 @@ const sum=key=>replay.value.reduce((s,r)=>s+r[key],0)
       <a :href="p.url" target="_blank" rel="noopener noreferrer">{{p.title}} ↗</a><br>
       <small>此前 {{p.early}} / {{m.train}}　·　随后 {{p.late}} / {{m.n}}</small>
      </div>
-     <details><summary>逐条核对</summary>
+     <UiFold><template #title>逐条核对</template>
       <p v-for="r in m.rows" :key="r.id">A{{r.id}}　{{r.day}}　命中 {{r.match.length}} / {{r.refs.length}} 条引用</p>
-     </details>
+     </UiFold>
     </div>
    </div>
    <p class="hint">按北京时间切分，仅用此前真实回答中具有标题的 CITED 引用计数。同频按完整网址排序。覆盖率用于筛选观察对象，不代表品牌曝光率。</p>

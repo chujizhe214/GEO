@@ -9,7 +9,7 @@ const result = ref('approve')
 const note = ref('')
 const busy = ref(false)
 
-async function confirm() {
+async function submitReview() {
   if (result.value === 'return' && !note.value.trim()) {
     toast('退回时请填写审核意见', 'error')
     return
@@ -30,16 +30,16 @@ async function confirm() {
   <ModalShell title="审核稿件" :subtitle="doc.title">
     <div class="form-group">
       <label class="form-label" for="review-result">审核结果</label>
-      <select id="review-result" v-model="result" class="select">
-        <option value="approve">通过</option>
-        <option value="return">退回修改</option>
-      </select>
+      <WorkSelect id="review-result" v-model="result">
+        <WorkOption value="approve">通过</WorkOption>
+        <WorkOption value="return">退回修改</WorkOption>
+      </WorkSelect>
     </div>
     <label class="form-label" for="review-note">审核意见（退回时必填）</label>
-    <textarea id="review-note" v-model="note" class="textarea" maxlength="500" rows="4" />
+    <UiField multiline id="review-note" v-model="note" class="textarea" maxlength="500" rows="4" />
     <template #footer>
-      <button class="button" type="button" @click="closeModal">取消</button>
-      <button class="button primary" type="button" :disabled="busy" @click="confirm">确认审核结果</button>
+      <UiAction class="button" type="button" @click="closeModal">取消</UiAction>
+      <UiAction class="button primary" type="button" :disabled="busy" @click="submitReview">确认审核结果</UiAction>
     </template>
   </ModalShell>
 </template>

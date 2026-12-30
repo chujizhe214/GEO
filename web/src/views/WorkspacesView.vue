@@ -62,16 +62,16 @@ const detail = item => openModal(SimpleInfoModal, { title: item[0], message: ite
 
 <template>
   <PageHeading title="多品牌工作台" desc="在隔离的品牌空间中统一运营，共享积分钱包并批量交付报告。">
-    <button class="button" type="button" @click="notReady('批量生成交付报告')"><Icon name="download" />批量生成交付报告</button>
-    <button class="button primary" type="button" @click="openModal(AddWorkspaceModal)"><Icon name="plus" />添加品牌</button>
+    <UiAction class="button" type="button" @click="notReady('批量生成交付报告')"><Icon name="download" />批量生成交付报告</UiAction>
+    <UiAction class="button primary" type="button" @click="openModal(AddWorkspaceModal)"><Icon name="plus" />添加品牌</UiAction>
   </PageHeading>
 
   <div v-if="state.brands.length" class="brand-grid">
-    <article v-for="brand in state.brands" :key="brand.id" class="card brand-card">
+    <article v-for="brand in state.brands" :key="brand.id" class="card brand-card" :class="{current:brand.id===state.brand?.id}">
       <div class="brand-card-head">
         <BrandLogo :brand="brand"/>
         <div><h3>{{ brand.name }}</h3><p>{{ brand.industry }} · 独立数据空间</p></div>
-        <span class="status-pill" :class="statusOf(brand).cls" style="margin-left:auto">{{ statusOf(brand).text }}</span>
+        <span class="status-pill" :class="statusOf(brand).cls">{{ statusOf(brand).text }}</span>
       </div>
       <div class="brand-card-metrics">
         <div><strong>{{ statsOf(brand)?.score ?? '—' }}</strong><small>AI 可见性</small></div>
@@ -79,11 +79,11 @@ const detail = item => openModal(SimpleInfoModal, { title: item[0], message: ite
         <div><strong>{{ statsOf(brand)?.total ?? '—' }}</strong><small>采集样本</small></div>
       </div>
       <div class="brand-card-actions">
-        <span class="subtle" style="font-size:9px">{{ footOf(brand) }}</span>
-        <button class="button small" :class="{ soft: brand.id === state.brand?.id }" type="button"
+        <span class="subtle">{{ footOf(brand) }}</span>
+        <UiAction class="button small" :class="{ soft: brand.id === state.brand?.id }" type="button"
                 @click="enter(brand)">
           {{ brand.id === state.brand?.id ? '当前工作台' : '进入工作台' }}<Icon name="chevron" />
-        </button>
+        </UiAction>
       </div>
     </article>
   </div>
@@ -99,14 +99,14 @@ const detail = item => openModal(SimpleInfoModal, { title: item[0], message: ite
         {{ state.demo ? '7,240' : '—' }} <small style="font-size:12px">积分</small>
       </div>
       <p>{{ state.demo ? '本月已消耗 2,760 积分' : `当前环境未接入计费，余额不作展示 · ${state.brands.length} 个品牌共享` }}</p>
-      <button class="button" type="button"
-              @click="notReady('积分消耗明细')">查看消耗明细<Icon name="arrow" /></button>
+      <UiAction class="button" type="button"
+              @click="notReady('积分消耗明细')">查看消耗明细<Icon name="arrow" /></UiAction>
     </article>
 
     <article class="card">
       <div class="card-header">
         <div><h2 class="card-title">对外交付报告</h2><p class="card-subtitle">汇总品牌监测、优化动作与归因结果</p></div>
-        <button class="card-link" type="button" @click="notReady('交付报告')">批量生成<Icon name="chevron" /></button>
+        <UiAction class="card-link" type="button" @click="notReady('交付报告')">批量生成<Icon name="chevron" /></UiAction>
       </div>
       <div class="card-body">
         <div class="check-list">
@@ -124,10 +124,10 @@ const detail = item => openModal(SimpleInfoModal, { title: item[0], message: ite
         <h2 class="card-title">权限与数据隔离</h2>
         <p class="card-subtitle">品牌成员仅能访问所属工作台，所有操作完整留痕</p>
       </div>
-      <button class="button small" type="button"
+      <UiAction class="button small" type="button"
               @click="detail(['成员与权限', '系统管理员、品牌运营、内容编辑与管理层按品牌授权；越权访问由后端 WorkspaceAccess 直接拒绝。'])">
         <Icon name="settings" />管理成员权限
-      </button>
+      </UiAction>
     </div>
     <div class="card-body">
       <div class="grid grid-3">
@@ -144,3 +144,36 @@ const detail = item => openModal(SimpleInfoModal, { title: item[0], message: ite
       : '卡片指标来自当前账号可见品牌的真实聚合结果；标记「仅演示样本」的品牌还没有调用过引擎。' }}
   </div>
 </template>
+<style scoped>
+.brand-grid{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}
+.brand-card,.main-grid .card,.card.mt-16{backdrop-filter:var(--glass-blur)}
+.brand-card{padding:var(--panel-pad);display:flex;flex-direction:column;gap:20px}
+.brand-grid .brand-card.current{background:var(--glass-control);box-shadow:inset 0 0 0 1px var(--border),var(--glass-shadow)}
+.brand-card-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;overflow-wrap:anywhere}
+.brand-card h3{font-size:16px;margin-bottom:2px;line-height:1.4}
+.brand-card-head p,.brand-card-actions .subtle,.brand-card-metrics small{font-size:12px;color:var(--muted)}
+.brand-card-metrics{margin:0;gap:6px;border-block:1px solid var(--line);padding:16px 0}
+.brand-card-metrics strong{font-size:21px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.brand-card-actions{margin-top:auto;flex-wrap:wrap;gap:10px;padding:0;border:0}
+.main-grid .wallet-card{padding:var(--panel-pad);color:var(--ink)}
+.wallet-card :is(p,.card-subtitle){color:var(--muted);font-size:13px}
+.wallet-card .wallet-value{font-weight:600;margin-top:20px}
+.wallet-card .wallet-value small{color:var(--muted);font-weight:500}
+.card-header{flex-wrap:wrap}
+.check-list{display:grid;gap:8px}
+.check-row{font-size:14px;gap:10px;min-width:0;padding:12px 14px;background:var(--glass-control);border-radius:14px;box-shadow:var(--paper-edge)}
+.check-row .icon{color:var(--primary);flex:none;width:16px;height:16px}
+.check-row span{overflow-wrap:anywhere}
+.check-row small{font-size:12px;color:var(--muted)}
+.demo-note{align-items:flex-start;gap:8px;color:var(--muted)}
+.demo-note .icon{flex:none;margin-top:4px}
+@container work (max-width:850px){
+  .main-grid,.grid-3{grid-template-columns:minmax(0,1fr)}
+  .grid-3{gap:8px}
+}
+@container work (max-width:420px){
+  .brand-card{gap:16px}
+  .brand-card-head{grid-template-columns:auto minmax(0,1fr)}
+  .brand-card-head .status-pill{grid-column:1/-1;justify-self:start}
+}
+</style>

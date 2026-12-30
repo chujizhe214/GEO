@@ -9,14 +9,9 @@ const props = defineProps({
   unit: { type: String, default: '' },
   delta: { type: String, default: '' },
   iconName: { type: String, default: 'dashboard' },
-  tone: { type: String, default: 'purple' },
   spark: { type: Array, default: null },
   metricKey: { type: String, default: '' }
 })
-
-const sparkColor = computed(() => ({
-  teal: '#188038', orange: '#e37400', blue: '#1a73e8'
-}[props.tone] || '#1a73e8'))
 
 const deltaClass = computed(() => (
   props.delta.startsWith('+') ? 'positive' : props.delta.startsWith('-') ? 'negative' : ''
@@ -27,7 +22,7 @@ const deltaClass = computed(() => (
   <article class="card metric-card" :data-metric="metricKey || undefined">
     <div class="metric-top">
       <span>{{ label }}</span>
-      <span class="metric-icon" :class="tone"><Icon :name="iconName" /></span>
+      <span class="metric-icon"><Icon :name="iconName" /></span>
     </div>
     <div class="metric-value-row">
       <div>
@@ -38,7 +33,15 @@ const deltaClass = computed(() => (
           {{ delta }}<span>较上期</span>
         </div>
       </div>
-      <Sparkline v-if="spark" :values="spark" :color="sparkColor" />
+      <Sparkline v-if="spark" :values="spark" color="var(--muted)" />
     </div>
   </article>
 </template>
+
+<style scoped>
+.metric-icon{color:var(--primary);background:var(--glass-control);box-shadow:var(--paper-edge);width:32px;height:32px}
+.metric-value{font-weight:550;font-size:clamp(24px,2.3cqw,32px)}
+.metric-top{font-size:13px}
+.metric-value-row{flex-wrap:wrap;align-items:center;gap:6px}
+.metric-value-row .sparkline{width:clamp(58px,6cqw,84px)}
+</style>

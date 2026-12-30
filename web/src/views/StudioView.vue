@@ -1,4 +1,5 @@
 <script setup>
+import { confirmAction } from '@/lib/confirm'
 import { computed, nextTick, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { apiCall } from '@/api'
@@ -7,7 +8,7 @@ import { toast, openModal } from '@/ui'
 import MonitorConfigModal from '@/components/modals/MonitorConfigModal.vue'
 import { displayTime } from '@/lib/format'
 import Icon from '@/components/Icon.vue'
-import OpticalLens from '@/components/OpticalLens.vue'
+import ResearchSources from '@/components/ResearchSources.vue'
 import AgentSignature from '@/components/AgentSignature.vue'
 import AgentReply from '@/components/AgentReply.vue'
 
@@ -17,8 +18,34 @@ const autonomy = ref(true)
 const loading = ref(true)
 const requestBox = ref(null)
 const recordsList = ref(null)
+const historyPanel = ref(null)
+const smallScreen = window.matchMedia('(max-width: 767px)')
+const phone = ref(smallScreen.matches)
+const historyOpen = ref(false)
+function syncScreen() {
+  phone.value = smallScreen.matches
+  historyOpen.value = false
+}
+onMounted(() => smallScreen.addEventListener('change',syncScreen))
+onUnmounted(() => smallScreen.removeEventListener('change',syncScreen))
+function openLibrary() {
+  state.writingTab = '品牌资料库'
+  router.push({ name:'writing' })
+}
+function showHistory() {
+  historyOpen.value = true
+  nextTick(() => {
+    historyPanel.value?.focus({preventScroll:true})
+    window.scrollTo({ top:0, behavior:'instant' })
+  })
+}
+function showComposer() {
+  historyOpen.value = false
+  window.scrollTo({ top:0, behavior:'instant' })
+  focusComposer()
+}
 const report = ref(null)
-const historyDate = new Intl.DateTimeFormat('zh-CN', { month:'2-digit', day:'2-digit' })
+const historyDate = new Intl.DateTimeFormat('sv-SE', { year:'numeric', month:'2-digit', day:'2-digit' })
 const shortDate = date => date && !Number.isNaN(Date.parse(date)) ? historyDate.format(new Date(date)) : '—'
 const input = ref(''), writing = ref(false), busy = ref(false), error = ref('')
 const runs = ref([]), focus = ref(0), parent = ref(null), tasks = ref([]), taskId = ref(null)
@@ -64,7 +91,14 @@ function endReveal() {
   scrollEnd()
 }
 function focusComposer() {
-  nextTick(() => requestBox.value?.focus({preventScroll:true}))
+  nextTick(() => {
+    const box = requestBox.value
+    if (!box) return
+    box.focus({preventScroll:true})
+    if (!current.value && box.getBoundingClientRect().top < 72) {
+      box.scrollIntoView({block:'center', behavior:'instant'})
+    }
+  })
 }
 function submitKey(event) {
   if (event.isComposing || event.shiftKey || event.keyCode === 229) return
@@ -114,8 +148,6 @@ const presets = [
   ['复盘实验', '查阅最近的本地实验和发布记录，分析文章入选、引用与推荐位次的关系，区分不同问题，设计下一次对照。'],
   ['跟进任务', '请检查任务、稿件及发布状态，结合监测缺口，指出还缺什么证据，以及编辑和运营各自应该执行的下一步。']
 ]
-const presetIcons = ['radar', 'edit', 'flask', 'list']
-const presetHints = ['找出竞品获得推荐的原因', '带上来源，起草并核对文章', '比较不同版本的引用变化', '梳理待办与发布进度']
 const describe = step => {
   const result = step.result
   if (!step.ok) return result.note || result.error || '核查未通过'
@@ -133,6 +165,7 @@ const describe = step => {
   return (step.args.query || (step.args.questionId ? 'Q' + step.args.questionId : '')) + '　' + (Object.keys(result).join(' · ') || '无记录')
 }
 function editPrompt(text = '', runId = null) {
+  historyOpen.value = false
   focus.value = 0
   animating.value = null
   parent.value = runId
@@ -147,6 +180,7 @@ function preset(i) {
   writing.value = i === 1
 }
 function choose(id) {
+  historyOpen.value = false
   if (!id) return editPrompt()
   animating.value = null
   pinned.value = false
@@ -159,6 +193,8 @@ function choose(id) {
   nextTick(() => {
     const box = conversation.value
     if (box && report.value) {
+      // On phones, history moves from below the templates to above the conversation.
+      window.scrollTo({ top:0, behavior:'instant' })
       const reply = report.value.querySelector('.reply-body')
       // On a narrow screen, leave a few lines of the answer in view even if
       // the question is long enough to fill the conversation by itself.
@@ -304,7 +340,7 @@ async function saveDraft() {
   await router.push('/writing')
 }
 async function assign(questionId) {
-  if (!confirm('将该问题近 30 天的成功回答锁定到优化任务，交给编辑处理？')) return
+  if (!await confirmAction('将问题交给编辑？', '将该问题近 30 天的成功回答锁定到优化任务，交给编辑处理？', '创建任务')) return
   const task = await apiCall('/api/tasks', { method: 'POST', body: JSON.stringify({ brandId, questionId }) })
   toast('已关联任务 #' + task.id)
   await router.push('/tasks?question=' + questionId)
@@ -312,36 +348,7 @@ async function assign(questionId) {
 </script>
 
 <template>
-  <div class="research studio">
-    <aside class="run-list" aria-label="历史任务">
-      <button class="new-task" type="button" :disabled="busy" :aria-current="!current ? 'page' : undefined" @click="editPrompt()">
-        <Icon name="plus"/>新对话
-      </button>
-      <div class="section-head">
-        <h2>历史任务</h2>
-        <button class="note-action" type="button" :disabled="busy || loading" @click="perform(reload)">
-          <Icon name="refresh" :size="13" />刷新
-        </button>
-      </div>
-      <small v-if="!runs.length" role="status">{{ loading ? '正在读取记录…' : '暂无任务记录' }}</small>
-      <template v-else>
-        <div ref="recordsList" class="entries">
-          <button v-for="r in runs" :key="r.id" type="button" class="history"
-                  :aria-current="r.id === focus ? 'true' : undefined" :disabled="busy"
-                  :title="'#' + r.id + '　' + displayTime(r.startedAt) + '　' + r.status + '　' + r.prompt" @click="choose(r.id)">
-            <span class="excerpt">{{ r.prompt }}</span><span class="task-id">#{{r.id}}</span>
-            <time v-if="r.status === '已完成'" :datetime="r.startedAt">{{ shortDate(r.startedAt) }}</time>
-            <small v-else class="warn">{{ r.status }}</small>
-          </button>
-        </div>
-        <select class="input history-picker" aria-label="打开历史任务" :disabled="busy"
-                :value="focus" @change="choose(Number($event.target.value))">
-          <option :value="0">新对话</option>
-          <option v-for="r in runs" :key="r.id" :value="r.id">#{{ r.id }}　{{ r.status }}　{{ r.prompt }}</option>
-        </select>
-      </template>
-    </aside>
-
+  <div class="research studio" :class="{welcome:!current, 'history-open':historyOpen && !current}">
     <div class="studio-main" :class="{'in-chat':current}">
       <p v-if="error" class="notice warn" role="alert">{{ error }}</p>
       <section v-if="current" class="chat-pane" aria-label="研究对话">
@@ -351,21 +358,21 @@ async function assign(questionId) {
             <AgentSignature/>
             <AgentReply :text="turn.reply"/>
             <div class="reply-tools">
-              <button class="note-action" type="button" @click="copyReply(turn.reply)"><Icon name="copy"/>复制</button>
-              <button class="note-action" type="button" :disabled="busy" @click="choose(turn.id)">查看记录 #{{turn.id}} <Icon name="chevron"/></button>
+              <UiAction class="note-action" type="button" @click="copyReply(turn.reply)"><Icon name="copy"/>复制</UiAction>
+              <UiAction class="note-action" type="button" :disabled="busy" @click="choose(turn.id)">查看记录 #{{turn.id}} <Icon name="chevron"/></UiAction>
             </div>
           </article>
           <article ref="report" class="run-report" :key="current.id || 'pending'" aria-label="当前回答">
             <div class="bubble">{{current.prompt}}</div>
-            <AgentSignature active>
+            <AgentSignature>
               <small v-if="current.model">{{current.model}}</small>
             </AgentSignature>
             <div v-if="answering" class="working" role="status">
               <span class="agent-progress" aria-hidden="true"><i/><i/><i/></span>
               <span>{{ steps.length ? '已调用 ' + steps.length + ' 次工具，最近一步为' + (names[steps.at(-1).name] || steps.at(-1).name) : '正在分析问题，准备核对资料…' }}</span>
             </div>
-            <details v-if="steps.length || current.finishedAt" class="trace-panel">
-              <summary><Icon name="route"/>执行轨迹 · {{steps.length}} 次工具调用 <Icon name="chevron"/></summary>
+            <UiFold v-if="steps.length || current.finishedAt" class="trace-panel">
+              <template #title><Icon name="route"/>执行轨迹 · {{steps.length}} 次工具调用</template>
               <div class="metadata">
                 <b :class="{warn: current.finishedAt && !continuing}">{{current.status}}</b>
                 <span>任务 #{{current.id}}</span>
@@ -375,21 +382,20 @@ async function assign(questionId) {
               </div>
               <aside class="timeline" aria-label="执行轨迹">
                 <p v-if="!steps.length" class="muted-text">尚未收到工具结果</p>
-                <details v-for="(step,i) in steps" :key="i">
-                  <summary>
+                <UiFold v-for="(step,i) in steps" :key="i">
+                  <template #title>
                     <span class="step-status" role="img" :aria-label="step.ok ? '已完成' : '未通过'">
                       <Icon :name="step.ok ? 'circleCheck' : 'alert'" :class="{ warn: !step.ok }" :size="16" />
                     </span>
                     <b>{{ names[step.name] || step.name }}</b>
                     <small>{{ step.elapsed }} ms</small>
-                    <Icon name="chevron" :size="13" />
                     <span class="description" :class="{warn: !step.ok}">{{ describe(step) }}</span>
-                  </summary>
+                  </template>
                   <small>{{ step.name }}　{{ displayTime(step.at) }}</small>
                   <pre>{{ JSON.stringify({参数:step.args,结果:step.result},null,2) }}</pre>
-                </details>
+                </UiFold>
               </aside>
-            </details>
+            </UiFold>
             <template v-if="current.finishedAt">
               <p v-if="fields.length && current.analysisCheck!=='逐条核算'" class="warn">这次解读可能重复计算同一条回答，请以公网验证页的逐条核算为准。</p>
               <p v-if="rewrites.some(conflictingCount)" class="warn">回答中的对照次数与记录不一致，请在下方展开核对实测轮次。</p>
@@ -398,13 +404,13 @@ async function assign(questionId) {
               <p v-if="!continuing" class="warn">任务未完成</p>
               <AgentReply :text="current.reply" :animate="revealing" @progress="revealing && scrollEnd()" @done="revealing && endReveal()"/>
               <div v-if="!revealing" class="reply-tools">
-                <button type="button" class="note-action" @click="copyReply(current.reply)"><Icon name="copy"/>复制</button>
-                <button v-if="continuing" type="button" class="note-action" :disabled="busy" @click="askAgain"><Icon name="arrow"/>继续追问</button>
-                <button type="button" class="note-action" :disabled="busy" @click="editPrompt(current.prompt, current.parentId)"><Icon name="edit"/>重新编辑</button>
+                <UiAction type="button" class="note-action" @click="copyReply(current.reply)"><Icon name="copy"/>复制</UiAction>
+                <UiAction v-if="continuing" type="button" class="note-action" :disabled="busy" @click="askAgain"><Icon name="arrow"/>继续追问</UiAction>
+                <UiAction type="button" class="note-action" :disabled="busy" @click="editPrompt(current.prompt, current.parentId)"><Icon name="edit"/>重新编辑</UiAction>
                 <small v-if="current.analysisCheck">{{ current.analysisCheck }}</small>
               </div>
-              <details v-if="!revealing && (hasAnnex || comparisons.length || decision || fields.length || rewrites.length)" class="references">
-                <summary><Icon name="book"/>依据与实验记录 <span v-if="Object.keys(evidence).length">· {{ Object.keys(evidence).length }} 条证据</span> <Icon name="chevron"/></summary>
+              <UiFold v-if="!revealing && (hasAnnex || comparisons.length || decision || fields.length || rewrites.length)" class="references">
+                <template #title><Icon name="book"/>依据与实验记录 <span v-if="Object.keys(evidence).length">· {{ Object.keys(evidence).length }} 条证据</span></template>
                 <small class="source-note">可按证据编号复核。DeepSeek 普通和联网采集计为同一平台，数值以系统核算为准。</small>
                 <section v-if="decision" class="proof decision">
                   <div class="lineup">
@@ -414,13 +420,13 @@ async function assign(questionId) {
                   <div v-for="o in decision.samples" :key="o.responseId">A{{ o.responseId }}　{{ o.mode }}　{{ o.mentioned ? o.rank ? '第 ' + o.rank + ' 位' : '已提及' : '未提及' }}</div>
                   <p>{{ decision.hypothesis }}</p>
                   <div class="lineup"><strong>{{ decision.reason }}</strong>
-                    <button class="note-action" @click="followDecision(decision)">{{ actions[decision.action] }} →</button>
+                    <UiAction class="note-action" @click="followDecision(decision)">{{ actions[decision.action] }} →</UiAction>
                   </div>
                 </section>
                 <div v-if="comparisons.length" class="proof">
                   <div class="lineup">
                     <b>本地实验原始记录</b>
-                    <button class="note-action" @click="router.push('/lab')">回放实验 <Icon name="arrow"/></button>
+                    <UiAction class="note-action" @click="router.push('/lab')">回放实验 <Icon name="arrow"/></UiAction>
                   </div>
                   <small>{{ current.analysisCheck || '待校对' }}</small>
                   <div v-for="x in comparisons" :key="x.id" class="gap-row">
@@ -431,12 +437,12 @@ async function assign(questionId) {
                   </div>
                 </div>
                 <div v-for="r in fields" :key="'f'+r.studyId" class="proof">
-                  <div class="lineup"><b>公网验证 #{{r.studyId}} · 系统核算</b><button class="note-action" @click="router.push('/field?study='+r.studyId)">查看逐条证据</button></div>
+                  <div class="lineup"><b>公网验证 #{{r.studyId}} · 系统核算</b><UiAction class="note-action" @click="router.push('/field?study='+r.studyId)">查看逐条证据</UiAction></div>
                   <p>{{r.summary}}</p><small>{{r.check}}</small>
                 </div>
                 <div v-for="r in rewrites" :key="r.study" class="proof">
                   <div class="lineup"><b>循证改写 #{{r.study}} · 系统核算</b>
-                    <button class="note-action" @click="router.push('/rewrite?study='+r.study)">查看原文与版本差异</button>
+                    <UiAction class="note-action" @click="router.push('/rewrite?study='+r.study)">查看原文与版本差异</UiAction>
                   </div>
                   <p v-if="r.verified" class="answer">{{r.verified}}</p>
                   <p v-else>请到实验记录核对指标。早期模型解读可能把上一版的相似度或已引用的证据误算到当前版本。</p>
@@ -451,22 +457,22 @@ async function assign(questionId) {
                 <div v-if="hasAnnex" class="annex" :key="'annex'+current.id">
                   <section v-if="studies.length">
                     <h3>多轮实验记录</h3>
-                    <details v-for="r in studies" :key="r.study">
-                      <summary>#{{ r.study }}　{{ r.article }} · Q{{r.question.id}}　{{r.status}}</summary>
+                    <UiFold v-for="r in studies" :key="r.study">
+                      <template #title>#{{ r.study }}　{{ r.article }} · Q{{r.question.id}}　{{r.status}}</template>
                       <p>无稿基线　{{r.baseline}}</p>
                       <p v-for="v in r.rounds" :key="v.version">V{{v.version}} · {{v.action}}　{{v.outcome}}</p>
-                      <button class="button small" @click="router.push('/optimization?study='+r.study)">查看版本与原文</button>
-                    </details>
+                      <UiAction class="button small" @click="router.push('/optimization?study='+r.study)">查看版本与原文</UiAction>
+                    </UiFold>
                   </section>
                   <section v-if="terms.length">
-                    <div class="lineup"><h3>需求词核对</h3><button v-if="canOperate()" class="button small" @click="openModal(MonitorConfigModal)">配置下一轮问题</button></div>
+                    <div class="lineup"><h3>需求词核对</h3><UiAction v-if="canOperate()" class="button small" @click="openModal(MonitorConfigModal)">配置下一轮问题</UiAction></div>
                     <p class="muted-text">近 30 天所有问题，逐行匹配原词，只统计明确列位且仅一方出现的推荐行。按回答去重，竞品仅涵盖已配置品牌。展开查看原句。</p>
-                    <details v-for="t in terms" :key="t.term">
-                      <summary><b>{{ t.term }}</b>　品牌 {{ t.brandAnswers }} · 竞品 {{ t.peerAnswers }}　<span :class="{warn:t.status==='仅竞品命中'}">{{ t.status }}</span></summary>
+                    <UiFold v-for="t in terms" :key="t.term">
+                      <template #title><b>{{ t.term }}</b>　品牌 {{ t.brandAnswers }} · 竞品 {{ t.peerAnswers }}　<span :class="{warn:t.status==='仅竞品命中'}">{{ t.status }}</span></template>
                       <small v-if="t.brandRefs">品牌 {{ t.brandRefs.join('、') || '无' }}　竞品 {{ t.peerRefs.join('、') || '无' }}</small>
                       <p v-for="(example,i) in t.examples" :key="i">{{ example }}</p>
                       <small v-if="!t.examples.length">未找到符合条件的原句，需补充监测才能判断。</small>
-                    </details>
+                    </UiFold>
                   </section>
                   <section v-if="gaps.length">
                     <h3>问题与行动</h3><p class="muted-text">执行时的近 30 天快照，按回答条数统计。复测后请重新分析。</p>
@@ -476,9 +482,9 @@ async function assign(questionId) {
                         <span v-for="(count,name) in g.competitors" :key="name">{{ name }} {{ count }}　</span>
                       </p>
                       <div class="shortcuts">
-                        <button v-if="canOperate()" :disabled="busy" @click="perform(() => runCollect(g.questionId,true))">联网复测</button>
-                        <button v-if="canOperate() && g.samples" :disabled="busy" @click="perform(() => assign(g.questionId))">交给编辑</button>
-                        <button v-if="canEdit() && g.samples" :disabled="busy" @click="askAgain(); writing=true; input='围绕问题 ' + g.questionId + ' 核查资料，撰写观察稿并核稿。'">委托写稿</button>
+                        <UiAction v-if="canOperate()" :disabled="busy" @click="perform(() => runCollect(g.questionId,true))">联网复测</UiAction>
+                        <UiAction v-if="canOperate() && g.samples" :disabled="busy" @click="perform(() => assign(g.questionId))">交给编辑</UiAction>
+                        <UiAction v-if="canEdit() && g.samples" :disabled="busy" @click="askAgain(); writing=true; input='围绕问题 ' + g.questionId + ' 核查资料，撰写观察稿并核稿。'">委托写稿</UiAction>
                       </div>
                     </div>
                   </section>
@@ -486,78 +492,117 @@ async function assign(questionId) {
                     <h3>{{ draft.title }}</h3><p class="answer">{{ draft.body }}</p>
                     <div class="notice" :class="{ good: current.verified }">{{ current.verified ? '模型核稿和引用编号检查已通过，仍需人工送审。' : '尚未通过核查。请按核稿意见调整选题和资料后重试。' }}</div>
                     <div v-if="current.verified && canEdit()" class="shortcuts section-gap">
-                      <select v-if="!current.articleId && eligible.length" v-model="taskId" class="input">
-                        <option :value="null">不关联任务</option><option v-for="t in eligible" :key="t.id" :value="t.id">关联任务 #{{ t.id }} · 问题 {{ t.questionId }}</option>
-                      </select>
-                      <button class="button primary" :disabled="busy || !current.finishedAt" @click="perform(saveDraft)">{{ current.articleId ? '查看稿件' : '保存到循证写作' }}</button>
+                      <WorkSelect v-if="!current.articleId && eligible.length" v-model="taskId" class="field-select" nullable>
+                        <WorkOption value="__none__">不关联任务</WorkOption><WorkOption v-for="t in eligible" :key="t.id" :value="t.id">关联任务 #{{ t.id }} · 问题 {{ t.questionId }}</WorkOption>
+                      </WorkSelect>
+                      <UiAction class="button primary" :disabled="busy || !current.finishedAt" @click="perform(saveDraft)">{{ current.articleId ? '查看稿件' : '保存到循证写作' }}</UiAction>
                     </div>
                     <p v-else-if="canOperate()" class="muted-text">运营账号仅可预览。请从问题列表转交编辑写稿。</p>
                   </section>
                   <section v-if="Object.keys(evidence).length">
                     <h3>证据索引 · {{ Object.keys(evidence).length }}</h3>
-                    <details v-for="(entry,key) in evidence" :key="key">
-                      <summary><b>{{ key }}</b>　{{ entry.source }}　{{ entry.title }}</summary>
+                    <UiFold v-for="(entry,key) in evidence" :key="key">
+                      <template #title><b>{{ key }}</b>　{{ entry.source }}　{{ entry.title }}</template>
                       <p class="answer">{{ entry.excerpt || '仅有来源链接，未取得摘要。' }}</p>
                       <a v-if="safe(entry.url)" :href="entry.url" target="_blank" rel="noreferrer">核对来源 ↗</a>
-                    </details>
+                    </UiFold>
                   </section>
                 </div>
-              </details>
+              </UiFold>
             </template>
           </article>
         </div>
       </section>
 
       <section class="compose" :class="{docked:current}" :aria-label="current ? '继续对话' : '新建研究'">
-        <div v-if="!current" class="composer-heading">
-          <OpticalLens/>
-          <h1 id="task-caption">想让 Agent 研究什么？</h1>
-          <p>从{{state.brand.name}}的监测回答和资料库中查找证据。<RouterLink to="/autopilot" class="note-action">去自主优化 <Icon name="arrow"/></RouterLink></p>
-        </div>
         <div v-if="current || parent" class="reply-context">
           <small v-if="continuing || parent">接着任务 #{{ continuing ? current.id : parent }} 追问</small>
-          <button v-if="current && !pinned" type="button" class="note-action to-latest" @click="scrollEnd(true)">回到底部 <Icon name="down"/></button>
-          <button v-if="continuing || parent" type="button" class="note-action" :disabled="busy" @click="editPrompt(input)">取消追问</button>
+          <UiAction v-if="current && !pinned" type="button" class="note-action to-latest" @click="scrollEnd(true)">回到底部 <Icon name="down"/></UiAction>
+          <UiAction v-if="continuing || parent" type="button" class="note-action" :disabled="busy" @click="editPrompt(input)">取消追问</UiAction>
         </div>
         <div class="task-input">
-          <textarea id="agent-request" ref="requestBox" v-model="input" :disabled="busy || answering" :rows="current ? 1 : 3"
-                    maxlength="800" aria-label="研究任务" aria-describedby="task-cost"
-                    :placeholder="answering ? 'Agent 正在核对资料…' : continuing || parent ? '继续追问或核对证据…' : '描述你的目标，例如，哪些需求只有竞品获得了推荐？请找出原始回答。'"
+          <div v-if="!current && !phone" class="task-title">
+            <h2>发起研究任务</h2>
+            <span :title="state.brand.name">当前品牌：{{state.brand.name}}</span>
+          </div>
+          <div class="task-editor">
+            <UiField multiline id="agent-request" ref="requestBox" v-model="input" :disabled="busy || answering"
+                    :rows="current ? 1 : phone ? 4 : 5" maxlength="800" aria-label="研究任务" aria-describedby="task-cost"
+                    :placeholder="answering ? 'Agent 正在核对资料…' : continuing || parent ? '继续追问或核对证据…' : phone ? '想研究什么？' : '输入研究目标、待核查的行业问题或竞品对比方向，例如：分析主流大模型在“20 万级纯电 SUV 冬季续航”问答中对当前品牌的引用权重与竞品差距…'"
                     @keydown.enter="submitKey"/>
+            <span v-if="!current && !phone" class="task-shortcut">Enter 执行 · Shift+Enter 换行</span>
+          </div>
           <div class="task-options">
-            <label><input v-model="autonomy" :disabled="busy || answering" type="checkbox" role="switch">自主选题</label>
-            <label><input v-model="writing" :disabled="busy || answering" type="checkbox" role="switch">写稿与核稿</label>
-            <small>{{ input.length }} / 800</small>
-            <button class="button primary" type="button" :disabled="loading || busy || answering || !input.trim()" @click="execute" title="Enter 发送，Shift + Enter 换行">
-              {{ answering ? '处理中' : current ? '发送' : '开始执行' }}<Icon name="arrow" :size="16"/>
-            </button>
+            <div class="task-switches">
+              <label><UiChoice v-model="autonomy" :disabled="busy || answering" toggle/>自主选题</label>
+              <label><UiChoice v-model="writing" :disabled="busy || answering" toggle/>写稿与核稿</label>
+            </div>
+            <small id="task-cost">问题与资料将发至 DeepSeek，{{phone || current ? '' : '单次研究'}}最多 {{ (writing ? 8 : 6) + (autonomy ? 1 : 0) }} 次付费调用</small>
+            <UiAction class="button primary execute" type="button" :disabled="loading || busy || answering || !input.trim()" @click="execute" title="Enter 发送，Shift + Enter 换行">
+              <Icon :name="current ? 'arrow' : 'run'" :size="16"/>{{ answering ? '处理中' : current ? '发送' : '开始执行' }}
+            </UiAction>
           </div>
         </div>
-        <small id="task-cost">问题与资料将发送至 DeepSeek，最多 {{ (writing ? 8 : 6) + (autonomy ? 1 : 0) }} 次付费调用。</small>
-        <div v-if="!current && !parent" class="preset-cards" aria-label="填入任务模板">
-          <button v-for="([label, content],i) in presets" :key="label" type="button"
-                  :disabled="busy" :aria-pressed="input===content" :title="content" @click="preset(i)">
-            <Icon :name="presetIcons[i]"/>
-            <span><b>{{ label }}</b><small>{{ presetHints[i] }}</small></span>
-            <Icon name="diagonal"/>
-          </button>
+        <div v-if="!current && !parent" class="preset-cards" role="group" aria-label="填入任务模板">
+          <span v-if="!phone">研究模板快捷填入</span>
+          <UiAction v-for="([label, content],i) in presets" :key="label" :disabled="busy"
+                  :aria-pressed="input===content" :title="content" @click="preset(i)">{{label}}</UiAction>
         </div>
-        <p class="task-guide" v-if="!current && !loading && !state.questions.length">
-          工作台还没有监测问题。<RouterLink to="/monitoring">前往中立监测</RouterLink>
-        </p>
       </section>
+      <ResearchSources v-if="!current" :phone="phone"/>
     </div>
+    <aside class="studio-side">
+      <ResearchSources v-if="current"/>
+      <section class="run-list" ref="historyPanel" tabindex="-1" aria-label="历史任务">
+        <div class="section-head">
+          <h2>历史任务</h2>
+          <UiAction class="note-action refresh-runs" type="button" :disabled="busy || loading"
+                  aria-label="刷新历史任务" title="刷新历史任务" @click="perform(reload)">
+            <Icon name="refresh"/>
+          </UiAction>
+          <UiAction class="new-task" type="button" :disabled="busy" @click="editPrompt()">
+            <Icon name="plus"/>新对话
+          </UiAction>
+        </div>
+        <div v-if="!runs.length" class="empty-runs" role="status">
+          {{ loading ? '正在读取记录…' : '发起研究后，在这里继续对话或查看结果' }}
+        </div>
+        <template v-else>
+          <div ref="recordsList" class="entries">
+            <UiAction v-for="r in runs" :key="r.id" type="button" class="history"
+                    :aria-current="r.id === focus ? 'true' : undefined" :disabled="busy"
+                    :title="'#' + r.id + '　' + displayTime(r.startedAt) + '　' + r.status + '　' + r.prompt" @click="choose(r.id)">
+              <span class="excerpt">{{ r.prompt }}</span>
+              <time :datetime="r.startedAt">{{ shortDate(r.startedAt) }} · 任务 #{{r.id}}</time>
+              <small class="run-status" :class="{warn:r.status==='已中断'||r.status==='失败'}">{{r.status}}</small>
+            </UiAction>
+          </div>
+          <WorkSelect class="field-select history-picker" aria-label="打开历史任务" :disabled="busy"
+                  :model-value="focus" @change="choose(Number($event))">
+            <WorkOption :value="0">新对话</WorkOption>
+            <WorkOption v-for="r in runs" :key="r.id" :value="r.id">#{{ r.id }}　{{ r.status }}　{{ r.prompt }}</WorkOption>
+          </WorkSelect>
+        </template>
+      </section>
+    </aside>
+    <nav v-if="!current" class="studio-nav" aria-label="研究工作台快捷入口">
+      <UiAction :aria-current="!historyOpen ? 'page' : undefined" @click="showComposer"><Icon name="flask"/>工作台</UiAction>
+      <UiAction @click="openLibrary"><Icon name="folderOpen"/>资料库</UiAction>
+      <UiAction :aria-current="historyOpen ? 'page' : undefined" @click="showHistory"><Icon name="history"/>历史</UiAction>
+      <RouterLink to="/home"><Icon name="home"/>首页</RouterLink>
+    </nav>
   </div>
 </template>
 <style src="./research.css"></style>
 <style scoped>
 .studio {
-  --inset:clamp(22px,2.1vw,34px);
-  grid-template-columns:minmax(0,1fr) clamp(232px,23cqw,288px);
-  align-items:start;gap:clamp(24px,4cqw,64px);
+  --inset:var(--panel-pad);
+  grid-template-columns:minmax(0,2fr) minmax(280px,1fr);
+  align-items:start;
+  gap:16px;
 }
-.studio-main,.annex { display:grid;min-width:0;gap:18px;grid-template-columns:minmax(0,1fr); }
-.run-list,.compose,.annex > section{
+.studio-main,.annex { display:grid;min-width:0;gap:24px;grid-template-columns:minmax(0,1fr); }
+.run-list,.annex > section{
   min-width:0;background:var(--surface);border-radius:var(--radius);padding:var(--inset);border:1px solid var(--line);
 }
 .studio h1,.studio h2,.studio h3{margin:0;font-size:16px;line-height:1.5;font-weight:620;letter-spacing:-.02em}
@@ -576,75 +621,26 @@ async function assign(questionId) {
 .studio .note-action:hover,.shortcuts button:not(.button):hover{background:var(--primary-soft)}
 .studio .note-action .icon{width:14px;height:14px}
 .studio .notice[role=alert]{margin:0;background:var(--red-soft);color:var(--red)}
-/* 当前任务与历史记录 */
-.run-list{
-  padding:17px;position:sticky;top:calc(var(--bar-height) + 20px);
-  max-height:calc(100dvh - var(--bar-height) - 46px);display:flex;flex-direction:column;
+/* 研究资料与历史任务 */
+.studio-side{
+  min-width:0;display:grid;gap:16px;align-self:stretch;grid-template-rows:auto minmax(0,1fr);
+  position:sticky;top:calc(var(--bar-height) + 24px);max-height:calc(100dvh - var(--bar-height) - 64px);
 }
-.new-task{
-  width:100%;padding:10px 16px;justify-content:center;gap:7px;border-radius:999px;
-  background:var(--ink);color:var(--surface);border:0;font-weight:550;
-}
-.new-task:hover{opacity:.85}
-.run-list .section-head{margin:17px 0 9px 8px}
-.run-list h2{font-size:14px}
-.run-list .note-action{color:var(--muted)}
-.run-list>small{padding:20px;text-align:center}
-.entries{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.history{
-  display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;
-  gap:4px 8px;align-items:center;padding:12px 14px;text-align:left;
-  border:0;background:transparent;border-radius:var(--radius-sm);font-size:14px;
-}
+.run-list{padding:16px 20px 20px;display:flex;flex-direction:column;min-height:0}
+.run-list .section-head{gap:8px;margin-bottom:12px}
+.run-list h2{margin-right:auto}
+.empty-runs{color:var(--subtle);font-size:13px}
+.entries{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;overscroll-behavior:contain}
+.history{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left}
 .history:focus-visible{outline-offset:-2px}
-.history:hover{background:var(--selected)}
-.history[aria-current]{color:var(--primary);background:var(--primary-soft)}
-.history[aria-current] .excerpt{font-weight:600}
-.history .excerpt{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.history .task-id,.history time{font-size:12px;color:var(--muted)}
+.history .excerpt{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis}
 .history-picker{display:none}
-/* 任务编辑 */
-.compose{border:0;padding:clamp(22px,4vh,58px) 0}
-.composer-heading{text-align:center;margin-bottom:26px}
-.composer-heading h1{font:650 clamp(30px,2.7vw,42px)/1.25 var(--numbers);letter-spacing:-.045em}
-.composer-heading p{margin:8px 0 0;color:var(--muted);font-size:15px}
-.composer-heading .note-action{display:inline-flex}
-.task-input{
-  border:1px solid var(--border);border-radius:22px;overflow:hidden;
-  box-shadow:0 6px 24px #23396009,0 1px 5px #24335006;
+/* 研究目标 */
+.compose:not(.docked){
+  border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:var(--inset);
 }
-.task-input:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #0071e312,0 6px 24px #23396009}
-#agent-request{
-  width:100%;display:block;min-height:116px;resize:vertical;padding:19px 22px;
-  font:16px/1.7 var(--font);border:0;outline:0;background:none;color:var(--ink);
-}
-#agent-request::placeholder{color:var(--subtle)}
-.task-options{padding:10px 14px 14px 22px;gap:12px 18px}
-.task-options label{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
-.task-options input{
-  appearance:none;padding:0;width:31px;height:19px;margin:0;border:0;cursor:pointer;
-  background:#d5d7dd;border-radius:18px;transition:background .16s;
-}
-.task-options input:before{
-  display:block;content:"";width:15px;height:15px;margin:2px;background:var(--surface);
-  border-radius:50%;box-shadow:0 1px 4px #0002;transition:transform .16s;
-}
-.task-options input:checked{background:var(--accent)}
-.task-options input:checked:before{transform:translateX(12px)}
-.task-options small{margin-left:auto}
-.task-options .button{font-size:14px;min-height:42px;padding-inline:20px}
-#task-cost{display:block;margin:11px 4px 0;text-align:center}
-.preset-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:30px}
-.preset-cards button{
-  display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;
-  padding:15px 17px;border-radius:17px;background:var(--surface-soft);border:1px solid transparent;transition:background .16s;
-}
-.preset-cards button .icon{height:21px;width:21px;color:var(--primary)}
-.preset-cards button .icon:last-child{height:14px;width:14px;color:var(--muted)}
-.preset-cards b,.preset-cards small{display:block}
-.preset-cards button:hover,.preset-cards button[aria-pressed=true]{background:var(--primary-soft)}
-.preset-cards button[aria-pressed=true]{border-color:#97c4f4}
-.task-guide{text-align:center;margin:20px 0 0;color:var(--muted)}
+.task-options{border-top:1px solid var(--line)}
+.task-options label{display:flex;align-items:center;cursor:pointer}
 .metadata {
   display: flex;
   align-items: center;
@@ -674,29 +670,30 @@ async function assign(questionId) {
 .proof p { margin: 6px 0; }
 .decision{background:var(--primary-soft);padding:18px 20px}
 .decision h2{color:var(--primary)}
-.decision .note-action{background:var(--surface);border-radius:999px;padding-inline:14px}
+.decision .note-action{background:var(--surface);border-radius:4px;padding-inline:14px}
 .decision .note-action:hover{color:var(--primary-dark);text-decoration:underline}
 .studio .run-report .answer { margin: 9px 0; font-size: 14px; line-height: 1.85; }
-.studio .run-report summary { font-weight: 600; }
+.studio .run-report .fold-title { font-weight: 600; }
 .source-note { display: block; margin-top: 14px; }
 .timeline { margin: 18px 0 24px; }
 .timeline .section-head { margin-bottom: 8px; }
-.timeline details { margin: 0; border-top: 1px solid var(--line); }
+.timeline .fold-panel { margin: 0; border-top: 1px solid var(--line); }
 
-.timeline summary {
+.timeline :deep(.fold-caption) {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  flex:1;
   align-items: center;
   list-style: none;
   gap: 4px 8px;
   padding: 14px 0;
 }
-.timeline summary::-webkit-details-marker { display: none; }
+
 .step-status { display: flex; color: var(--primary); }
-.timeline summary b { font-weight: 550; }
-.timeline summary > .icon { width: 14px; height: 14px; color: var(--muted); }
-.timeline details[open] summary > .icon { transform: rotate(90deg); }
-.timeline .description { grid-column: 2/-1; font-size: 12px; color: var(--muted); }
+.timeline .fold-title b { font-weight: 550; }
+
+
+.timeline .description {grid-column:2/-1; font-size: 12px; color: var(--muted); }
 .timeline .description.warn { color: var(--red); }
 .timeline pre {
   padding: 12px;
@@ -711,54 +708,24 @@ async function assign(questionId) {
 .annex { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .gap-row { border-top: 1px solid var(--line); padding: 13px 0; }
 .gap-row p { margin: 4px 0; color: var(--muted); }
-.shortcuts select { max-width: 100%; }
 .section-gap { margin-top: 16px; }
 
-@container work (min-width:55rem){
-  .run-list{grid-column:2;grid-row:1;background:var(--surface-soft);border:0;padding:1rem}
-  .studio-main{grid-column:1;grid-row:1}
-  .new-task{border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
-  .entries{margin-inline:-5px}
-  .history{padding:10px;gap:4px}
-  .history .excerpt{font-size:.84rem}
-  .history[aria-current]{color:var(--ink);background:var(--surface)}
-  .composer-heading h1{font:650 clamp(1.7rem,3cqw,2.55rem)/1.34 var(--font);letter-spacing:-.04em}
-  .task-input{border:1px solid var(--border);box-shadow:0 3px 18px #10162309}
-  .preset-cards button{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:1rem}
-  .preset-cards button .icon{color:var(--ink)}
+@media(max-height:610px){
+  .studio-side{position:static;max-height:none}
+  .run-list{max-height:300px}
 }
-@container work (max-width:54.999rem){
-  .studio{grid-template-columns:minmax(0,1fr);gap:14px}
-  .run-list{display:flex;align-items:center;flex-direction:row;position:static;max-height:none;gap:18px;padding:14px 18px}
-  .new-task{width:auto;flex:none;font-size:13px;padding:8px 15px}
-  .run-list .section-head{flex:none;margin:0 0 0 auto}
-  .run-list>small{padding:0}
-  .entries{display:none}
-  .history-picker{display:block;min-width:0;width:min(45vw,440px);text-overflow:ellipsis}
+@container work (max-width:58rem){
+  .studio{grid-template-columns:minmax(0,1fr);gap:24px}
+  .studio-side{position:static;max-height:none;grid-template-rows:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .run-list{max-height:268px}
 }
 @container work (max-width:42.5rem){
-  .studio{--inset:17px}
-  .studio-main,.annex{gap:13px}
-  .run-list{display:grid;grid-template-columns:1fr auto;gap:10px}
-  .new-task{width:fit-content}
-  .history-picker,.run-list>small{grid-column:1/-1;width:100%}
-  .compose{padding:1rem 0}
-  .composer-heading{margin-bottom:20px}
-  .composer-heading p{font-size:13px}
-  .task-input{border-radius:16px}
-  #agent-request{font-size:15px;padding:14px;min-height:120px}
-  .task-options{display:grid;grid-template-columns:1fr 1fr;padding:12px;gap:12px 4px}
-  .task-options label{font-size:12px;gap:5px}
-  .task-options small{margin-left:2px}
-  .task-options .button{padding-inline:8px;font-size:13px;white-space:normal}
-  #task-cost{text-align:left}
-  .preset-cards{gap:9px;margin-top:19px}
-  .preset-cards button{display:flex;flex-direction:column;gap:7px;padding:12px 10px;align-items:flex-start;justify-content:flex-start}
-  .preset-cards button .icon:last-child{display:none}
-  .preset-cards small{line-height:1.5}
+  .studio{--inset:16px;gap:20px}
+  .studio-main,.annex{gap:12px}
+  .studio-side{grid-template-columns:minmax(0,1fr);gap:12px}
+  .run-list{padding:12px 16px;min-height:164px}
   .metadata{gap:3px 10px}
 }
-@media(forced-colors:active){.task-options input{appearance:auto}.task-options input:before{display:none}}
 :global(.main-shell.view:has(.studio-main.in-chat)){padding-bottom:0}
 .studio-main.in-chat{
   height:calc(100dvh - var(--bar-height) - clamp(24px,2.3vw,38px) - var(--history-space,0px) - var(--nav-space,0px) - .8rem);
@@ -770,7 +737,7 @@ async function assign(questionId) {
 .past-turn{margin-bottom:1.25rem}
 .bubble{
   width:fit-content;max-width:min(83%,40rem);white-space:pre-wrap;line-height:1.7;font-size:1rem;
-  margin:0 0 1.6rem auto;background:var(--surface-soft);padding:.8rem 1.15rem;border-radius:1.35rem;
+  margin:0 0 1.6rem auto;background:var(--primary-soft);padding:.8rem 1.15rem;border-radius:8px;
 }
 .working{display:flex;align-items:center;gap:.72rem;padding:.25rem 0;color:var(--muted);font-size:.91rem}
 .reply-tools,.reply-context{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem}
@@ -780,52 +747,174 @@ async function assign(questionId) {
 .reply-tools small{margin-left:auto}
 .studio .trace-panel,.studio .references{margin:.22rem 0 1rem;border:0}
 .studio .references{margin:.6rem 0 0}
-.studio .trace-panel>summary,.studio .references>summary{
-  display:flex;align-items:center;width:fit-content;gap:.42rem;list-style:none;line-height:1.5;font-weight:500;
-  background:var(--surface-soft);border-radius:1rem;font-size:.83rem;color:var(--muted);padding:.48rem .85rem;
+.studio :is(.trace-panel,.references)>:deep(.fold-title){
+  width:fit-content;max-width:100%;font-weight:500;background:var(--surface);border:1px solid var(--line);
+  border-radius:4px;font-size:14px;color:var(--muted);padding:8px 12px;gap:6px;
 }
-.studio .references>summary{color:var(--primary);background:var(--primary-soft)}
-.studio :is(.trace-panel,.references)>summary::-webkit-details-marker{display:none}
-.studio :is(.trace-panel,.references)>summary .icon{width:1rem;height:1rem}
-.studio :is(.trace-panel,.references)>summary .icon:last-child{width:.85rem;height:.85rem;transition:transform .18s}
-.studio :is(.trace-panel,.references)[open]>summary .icon:last-child{transform:rotate(90deg)}
-.studio :is(.trace-panel,.references)>summary:hover{color:var(--ink)}
-.trace-panel .metadata{padding:.7rem 0;margin:0;border:0}
-.run-report .warn{font-size:.88rem}
+.studio :is(.trace-panel,.references) :deep(.fold-caption){display:flex;align-items:center;gap:6px}
+.studio .timeline .fold-panel :deep(.fold-caption){display:grid;padding:0}
+.studio :is(.trace-panel,.references)>:deep(.fold-title:hover){background:var(--primary-soft);color:var(--primary)}
 .studio .reply-context .to-latest{color:var(--primary);margin-inline:auto;gap:.24rem}
 .studio .docked{padding:.35rem .25rem 0;flex:none}
 .reply-context{justify-content:space-between;min-height:2rem;margin:0 .25rem .25rem}
 .studio .reply-context .note-action{font-size:.78rem;color:var(--muted)}
-.studio .docked #agent-request{min-height:3.4rem;max-height:20vh;padding:.95rem 1.2rem .4rem;field-sizing:content;resize:none}
+
 .docked .task-options{padding-top:.3rem}
 .docked #task-cost{margin-top:.45rem}
-.studio-main .task-options .button{border-radius:var(--pill);padding-inline:1.15rem}
-.studio .composer-heading .optical-lens{width:clamp(8rem,16cqw,11.5rem);margin:0 auto .92rem}
 @media(max-width:900px){
-  .studio-main.in-chat{--nav-space:calc(64px + env(safe-area-inset-bottom));min-height:25rem}
+  :global(.main-shell.view:has(.studio-main.in-chat)){min-height:0}
+  .studio-main.in-chat{--nav-space:env(safe-area-inset-bottom);min-height:25rem}
 }
-@container work (max-width:54.999rem){
-  .studio-main.in-chat{--history-space:58px}
-  .studio:has(.in-chat) .run-list{display:flex;padding:0;gap:.6rem;border:0}
-  .studio:has(.in-chat) .run-list .section-head{display:none}
-  .studio:has(.in-chat) .history-picker{flex:1;width:0}
+@container work (max-width:58rem){
+  .studio-main.in-chat{--history-space:68px}
+  .studio:has(.in-chat) .studio-side{grid-row:1;display:block}
+  .studio:has(.in-chat) :is(.sources,.entries,.empty-runs,.run-list h2,.refresh-runs){display:none}
+  .studio:has(.in-chat) .run-list{display:flex;align-items:center;flex-direction:row;padding:0;gap:12px;border:0;min-height:0;background:none}
+  .studio:has(.in-chat) .run-list .section-head{margin:0}
+  .studio:has(.in-chat) .history-picker{display:block;flex:1;width:0;min-width:0;text-overflow:ellipsis}
   .conversation{padding-inline:.3rem}
-  .studio :is(.trace-panel,.references)>summary{min-height:44px}
+  .studio :is(.trace-panel,.references)>.fold-title{min-height:44px}
 }
 @container work (max-width:42.5rem){
-  .studio .composer-heading .optical-lens{width:7.7rem}
   .studio .bubble{max-width:91%;font-size:.95rem}
-  .studio .docked .task-options{padding:.28rem .75rem .6rem;display:flex;gap:.35rem .7rem}
-  .docked .task-options small{display:none}
-  .docked .task-options .button{margin-left:auto;font-size:0;min-width:44px;min-height:44px;gap:0;padding:0;justify-content:center}
-  .studio .docked #agent-request{font-size:1rem;padding:.75rem .85rem .45rem;min-height:2.8rem}
-  .docked #task-cost{line-height:1.45;text-align:center}
-  .studio-main .reply-tools button{padding-inline:.44rem}
+  .studio-main .reply-tools button{padding-inline:.44rem;min-height:44px}
   .studio .reply-tools small{display:none}
 }
-@container work (max-width:22rem){
-  .reply-context small{display:none}
-  .studio .docked .task-options{gap:.25rem;padding-inline:.35rem}
-  .studio .docked .task-options label{gap:.16rem}
+@container work (max-width:22rem){.reply-context small{display:none}}
+</style>
+
+<style scoped>
+/* Desktop research composer */
+:global(.desk #workspace.view[data-page=agent]:has(.studio.welcome)){width:100%;padding:0}
+:global(.desk-body:has(.history-open) .phone-title){display:none}
+.desk .studio.welcome{
+  grid-template-columns:minmax(0,1fr) clamp(290px,38%,510px);gap:0;align-items:stretch;
+  min-height:calc(100dvh - var(--bar-height))
+}
+.welcome .studio-main{padding:24px;display:flex;flex-direction:column;gap:24px}
+.studio.welcome .compose{border:none;border-radius:0;background:transparent;padding:0;width:100%}
+.welcome .task-input,.studio .run-list{
+  border:1px solid var(--glass-stroke);background:var(--glass-subtle);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:var(--glass-shadow)
+}
+.welcome .task-input{border-radius:24px;padding:24px}
+.task-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.studio .task-title h2,.studio .run-list h2{font-size:18px;line-height:26px;font-weight:660;letter-spacing:0;flex:none}
+.task-title span,.history .run-status{font-size:12px;color:var(--muted);line-height:18px;padding:2px 10px;border-radius:var(--pill);border:1px solid var(--glass-stroke);background:var(--glass-panel);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studio .task-editor{
+ position:relative;background:var(--glass-control);border:1px solid var(--glass-stroke);border-radius:16px;
+ box-shadow:inset 0 2px 5px #0000000e
+}
+.studio .task-editor:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+.studio .task-input #agent-request{
+  display:flex;width:100%;padding:0;min-height:0;max-height:none;font:inherit;background:none;
+  --md-outlined-text-field-outline-width:0px;--md-outlined-text-field-hover-outline-width:0px;--md-outlined-text-field-focus-outline-width:0px;
+  --md-outlined-text-field-disabled-outline-width:0px;--md-outlined-text-field-leading-space:16px;--md-outlined-text-field-trailing-space:16px;
+  --md-outlined-text-field-input-text-size:14px;--md-outlined-text-field-input-text-line-height:22px;
+  --md-outlined-text-field-bottom-space:16px;--md-outlined-text-field-top-space:16px;
+  --md-outlined-text-field-supporting-text-font:var(--mono)
+}
+.task-shortcut{position:absolute;left:14px;bottom:2px;line-height:18px;font-size:12px;color:var(--muted);pointer-events:none}
+.studio .task-options{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-top:22px;padding-top:14px;gap:10px 12px;border-color:var(--glass-stroke)}
+.task-switches{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+.task-switches label{font-size:13px;min-height:22px;gap:10px;line-height:22px}
+.studio .task-options .ui-switch{
+ zoom:.69;--md-switch-selected-track-color:var(--accent-fill);--md-switch-selected-handle-color:#fff;
+ --md-switch-track-color:var(--bg-grouped);--md-switch-track-outline-color:var(--border);
+ --md-switch-handle-color:var(--muted);--md-switch-handle-width:20px;--md-switch-handle-height:20px
+}
+.studio .execute{grid-column:2;grid-row:1;
+ --md-filled-button-disabled-container-opacity:1;--md-filled-button-disabled-container-color:transparent;
+ --md-filled-button-disabled-label-text-opacity:1;--md-filled-button-disabled-label-text-color:#fff;
+ border-radius:var(--pill);background:var(--glass-action);
+ box-shadow:inset 0 1px 2px #ffffff70,0 6px 18px #00000035
+}
+.welcome .execute{--md-filled-button-container-height:36px;--md-filled-button-leading-space:20px;--md-filled-button-trailing-space:20px;--md-filled-button-label-text-size:13px;--md-filled-button-label-text-weight:550}
+.studio #task-cost{font-size:12px;line-height:18px;margin:0;color:var(--muted);grid-column:1/-1}
+.preset-cards{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:24px}
+.preset-cards span{font-size:13px;line-height:20px;flex-basis:100%;color:var(--muted)}
+.preset-cards .ui-action,.studio .new-task,.studio .refresh-runs{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;line-height:20px;min-height:32px;padding:5px 16px;
+ color:var(--ink);border-radius:var(--pill);border:1px solid var(--glass-stroke);background:var(--glass-control);
+ box-shadow:var(--glass-highlight),0 2px 10px #0000000d
+}
+.preset-cards .ui-action:is(:hover,[aria-pressed=true]),.studio :is(.new-task,.refresh-runs):enabled:hover{color:var(--primary);background:var(--glass-hover);border-color:var(--accent)}
+.studio .docked .task-options{border:0;margin:0;gap:6px;padding-top:6px}
+.docked .task-switches{gap:12px}
+.docked .task-switches label{font-size:13px;gap:6px}
+.in-chat .reply-tools .ui-action,.studio :is(.trace-panel,.references)>:deep(.fold-title){border-radius:var(--pill);background:var(--glass-panel);border-color:var(--glass-stroke)}
+.in-chat .bubble{border-radius:18px 18px 4px 18px;background:var(--glass-control);box-shadow:var(--glass-shadow)}
+.welcome .studio-side{top:var(--bar-height);grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:calc(100dvh - var(--bar-height));max-height:none;position:sticky}
+.welcome .run-list{max-height:none;border-radius:0;padding:0}
+.studio .new-task{padding-inline:12px}
+.welcome .run-list .section-head{padding:16px 20px;border-bottom:1px solid var(--glass-stroke);margin:0}
+.studio .refresh-runs{width:32px;height:36px;padding:0}
+.studio .refresh-runs .icon,.studio .new-task .icon{width:16px;height:16px}
+.studio .empty-runs{padding:24px;color:var(--muted);line-height:1.7;text-align:center}
+.welcome .entries{padding:16px}
+.studio .history{gap:10px 8px;padding:12px;border:1px solid var(--glass-stroke);background:var(--glass-control);line-height:1.55;color:var(--ink);border-radius:16px;box-shadow:var(--glass-shadow)}
+.studio .history+.history{margin-top:12px}
+.welcome .history{padding:16px}
+.studio .history:is(:hover,[aria-current]){background:var(--glass-hover);color:var(--primary)}
+.studio .history[aria-current]{border-color:var(--accent)}
+.history .excerpt{font-size:14px;font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.history time{font:12px/18px var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.history .run-status{color:var(--primary);padding:0 8px;box-shadow:0 1px 3px #00000010}
+.history .run-status.warn{color:var(--red);background:var(--red-soft)}
+.studio-nav{display:none}
+@media(max-width:900px){
+ .studio .preset-cards .ui-action,.studio .new-task,.studio .refresh-runs{min-width:44px;min-height:44px}
+ .welcome .execute{--md-filled-button-container-height:44px}
+}
+@container work (max-width:930px){
+ .welcome .studio-main{padding:16px}
+ .welcome .history,.welcome .run-list .section-head{padding:14px}
+ .task-switches{gap:6px 12px}
+ .welcome .task-input{padding:16px}
+ .welcome .entries{padding:10px}
+ .task-switches label{gap:6px}
+}
+@container work (max-width:780px){
+ .desk .studio.welcome{grid-template-columns:minmax(0,1fr) 268px}
+ .welcome .task-title{flex-wrap:wrap}
+ .welcome .run-list .section-head{gap:6px;padding-inline:10px}
+ .welcome .task-options{display:flex;gap:10px;justify-content:space-between}
+ .welcome #task-cost{order:3;flex-basis:100%}
+}
+@media(max-width:767px){
+ .desk .studio.welcome{grid-template-columns:minmax(0,1fr);padding:16px 16px calc(88px + env(safe-area-inset-bottom));min-height:0}
+ .welcome .studio-main{gap:16px;padding:0}
+ .welcome .studio-side,.welcome.history-open .studio-main{display:none}
+ .welcome.history-open .studio-side{display:block;position:static;height:auto}
+ .welcome .run-list{border:none;background:none;min-height:0;box-shadow:none;backdrop-filter:none}
+ .welcome .run-list .section-head{padding:0 0 12px}
+ .welcome .entries{overflow:visible;padding:12px 0}
+ .studio :is(.new-task,.refresh-runs,.note-action){min-width:44px;min-height:44px}
+ .studio-nav{position:fixed;inset:auto 0 0;background:var(--glass-panel);backdrop-filter:var(--glass-blur);border-top:1px solid var(--glass-stroke);box-shadow:0 -4px 24px #0000000a;z-index:35;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 12px calc(6px + env(safe-area-inset-bottom))}
+ .studio .studio-nav :is(.ui-action,a){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-height:48px;line-height:1.4;padding:3px;color:var(--muted);font-size:12px;text-decoration:none;border-radius:var(--pill);max-width:68px;width:100%;justify-self:center}
+ .studio .studio-nav .ui-action[aria-current]{background:var(--glass-panel);box-shadow:var(--paper-edge),0 2px 4px #0000000c;color:var(--primary)}
+ .studio .studio-nav .icon{width:20px;height:20px}
+ .welcome .compose{display:flex;flex-direction:column}
+ .welcome .compose .task-input{display:contents}
+ .studio .task-editor{background:var(--glass-subtle);box-shadow:var(--glass-shadow)}
+ .studio .task-input #agent-request{--md-outlined-text-field-bottom-space:9px;--md-outlined-text-field-top-space:14px;--md-outlined-text-field-leading-space:14px;--md-outlined-text-field-trailing-space:14px;--md-outlined-text-field-input-text-size:15px;--md-outlined-text-field-input-text-line-height:24px}
+ .preset-cards{margin-top:16px;gap:6px 8px}
+ .preset-cards .ui-action{color:var(--accent);padding:0 14px;font-size:14px;white-space:nowrap;background:var(--glass-subtle)}
+ .welcome .compose .task-options{display:flex;flex-direction:column;align-items:stretch;order:2;gap:14px;margin-top:10px;border:0;padding:0}
+ .welcome .task-switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .welcome .task-switches label{flex-direction:row-reverse;justify-content:space-between;border:1px solid var(--glass-stroke);border-radius:16px;background:var(--glass-panel);box-shadow:var(--glass-shadow);padding:6px 14px;font-size:14px;gap:4px;min-height:46px}
+ .welcome .task-switches .ui-switch{--md-switch-handle-width:22px;--md-switch-handle-height:22px}
+ .welcome .execute{--md-filled-button-container-height:46px;--md-filled-button-label-text-size:15px;--md-filled-button-label-text-weight:550}
+
+ .welcome #task-cost{font-size:13px;line-height:20px;padding:0 4px;order:0;flex-basis:auto}
+ .studio .docked .task-switches label{font-size:12px}
+ .docked .execute{--md-filled-button-leading-space:10px;--md-filled-button-trailing-space:10px}
+}
+@media(max-width:360px){
+ .welcome .task-switches label{padding-inline:6px;font-size:12px}
+ .welcome .task-options .ui-switch{zoom:.62}
+ .preset-cards .ui-action{padding:0 10px;font-size:13px}
+ .welcome #task-cost{font-size:12px;padding:0}
+ .docked .task-switches{gap:4px 8px}
 }
 </style>

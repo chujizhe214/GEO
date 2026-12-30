@@ -154,7 +154,7 @@ async function replay(id) {
 function keydown(e) {
   if (lineup.value || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing ||
       e.target.closest?.('input,textarea,select,button,summary,a,[contenteditable]') ||
-      document.querySelector('.trial-sheet.presenting,dialog[open]')) return
+      document.querySelector('.trial-sheet.presenting,.dialog-pane,.pick-anchor.active')) return
   if(e.key==='ArrowLeft') go(step.value-1)
   if(e.key==='ArrowRight') go(step.value+1)
 }
@@ -184,14 +184,15 @@ onUnmounted(()=>{
   <div v-else class="defense">
     <header class="def-top">
       <RouterLink to="/home" aria-label="知域 GEO 首页"><LensMark/></RouterLink>
-      <nav aria-label="答辩步骤">
-        <button v-for="(label,i) in sections" :key="label" :aria-current="step===i+1?'step':undefined"
+      <nav v-if="plan" aria-label="答辩步骤">
+        <UiAction v-for="(label,i) in sections" :key="label" :aria-current="step===i+1?'step':undefined"
                 :disabled="checking" @click="go(i+1)">
           <Icon v-if="stepsDone[i] && step!==i+1" name="check"/><span v-else>0{{i+1}}</span>{{label}}
-        </button>
+        </UiAction>
       </nav>
+      <strong v-else>现场答辩</strong>
       <div>
-        <button v-if="!mismatch" class="def-icon" :aria-label="screen?'退出全屏':'全屏演示'" @click="expand"><Icon name="expand"/></button>
+        <UiAction v-if="!mismatch" class="def-icon" :aria-label="screen?'退出全屏':'全屏演示'" @click="expand"><Icon name="expand"/></UiAction>
         <RouterLink class="def-icon" to="/autopilot" aria-label="返回自主优化"><Icon name="close"/></RouterLink>
       </div>
     </header>
@@ -201,15 +202,16 @@ onUnmounted(()=>{
         <div class="def-context" v-show="step!==5">
           <div><BrandLogo :brand="brand"/><b>{{brand.name}}</b><span>Agent 现场答辩</span></div>
           <RouterLink v-if="plan" class="def-quiet" :to="{name:'defense',query:{brand:brand.name,plan:plan.id,mode:'lineup'}}">多型号自主选型 <Icon name="arrow"/></RouterLink>
-          <select v-if="plan" :value="planId" aria-label="主实验资料" class="def-select" :disabled="disabled" @change="changePlan($event.target.value)">
-            <option v-for="p in home.plans" :key="p.id" :value="p.id">{{p.vehicle}} · 快照 #{{p.study}}</option>
-          </select>
+          <WorkSelect v-if="plan" :model-value="planId" aria-label="主实验资料" class="def-picker" :disabled="disabled" @change="changePlan($event)">
+            <WorkOption v-for="p in home.plans" :key="p.id" :value="p.id">{{p.vehicle}} · 快照 #{{p.study}}</WorkOption>
+          </WorkSelect>
         </div>
         <div v-if="(error && !(step===4 && waiting)) || warning" role="alert" class="def-error">{{error || warning}}
-          <button v-if="error" class="def-quiet" @click="error='';refresh(run?.id || Number(route.query.run) || 0,true)">重新读取</button>
+          <UiAction v-if="error" class="def-quiet" @click="error='';refresh(run?.id || Number(route.query.run) || 0,true)">重新读取</UiAction>
         </div>
         <p v-if="!home && !error" class="def-live" role="status">核对登录状态与真实工作台资料…</p>
-        <div v-else-if="home && !plan" class="def-panel">暂无已冻结的资料。<RouterLink to="/rewrite">先完成循证改写</RouterLink></div>
+        <WorkspaceGuide v-else-if="home && !plan" title="还没有可演示的资料" icon="expand"
+          hint="完成循证改写并冻结资料后，即可演示选题、决策、优化和验证过程。" to="/rewrite" action="前往循证改写" :steps="['整理证据','对照方案','现场验证']"/>
         <template v-if="plan">
           <p v-if="home.busy && !running && !working" role="status" class="def-live">工作台正在执行实验，请等待当前任务完成。</p>
           <section v-if="step===1" class="def-block">
@@ -222,10 +224,10 @@ onUnmounted(()=>{
                   <h2>谁提到了目标型号？</h2>
                   <p>提及品牌 {{overview}} 次，提及目标型号 {{analyzed.targetMentions}} 次。</p>
                   <div class="def-samples">
-                    <button v-for="a in observations" :key="a.id" :aria-pressed="a.id===focus" @click="focus=a.id"
+                    <UiAction v-for="a in observations" :key="a.id" :aria-pressed="a.id===focus" @click="focus=a.id"
                             :class="{hit:a.product,other:a.brand && !a.product}" :aria-label="modeName(a)+' A'+a.id+(a.product?' 提及型号':a.brand?' 仅品牌':' 未提及')">
                       <b>A{{a.id}}</b><span>{{a.product?'型号':a.brand?'品牌':'—'}}</span>
-                    </button>
+                    </UiAction>
                   </div>
                   <template v-if="active">
                     <small>{{modeName(active)}} · A{{active.id}}　{{displayTime(active.at)}}　{{active.brand?(active.product?'提及目标':'提及品牌'):'未提及品牌'}}</small>
@@ -245,11 +247,11 @@ onUnmounted(()=>{
               </div>
               <div class="def-line def-footer">
                 <span>{{plan.corpus}} 条网页摘录　·　每组取前 {{plan.k}} 条　·　出题前确定方案</span>
-                <button v-if="ready && !run" class="def-primary" :disabled="disabled" @click="decide">打开冻结方案 <Icon name="lock"/></button>
-                <button v-else class="def-primary" @click="go(2)">查看策略决策 <Icon name="arrow"/></button>
+                <UiAction v-if="ready && !run" variant="filled" class="def-primary" :disabled="disabled" @click="decide">打开冻结方案 <Icon name="lock"/></UiAction>
+                <UiAction v-else variant="filled" class="def-primary" @click="go(2)">查看策略决策 <Icon name="arrow"/></UiAction>
               </div>
             </template>
-            <p v-else-if="failure" class="def-error" role="alert">{{failure}} <button class="def-quiet" @click="analyze">重新分析</button></p>
+            <p v-else-if="failure" class="def-error" role="alert">{{failure}} <UiAction class="def-quiet" @click="analyze">重新分析</UiAction></p>
             <p v-else role="status" class="def-live">正在比对历史回答、竞品词项和来源摘录…</p>
           </section>
           <section v-else-if="step===2 || (step===3 && !locked)" class="def-block">
@@ -261,9 +263,9 @@ onUnmounted(()=>{
               <h2>{{running ? run.status : ready?'已有方案等待新题':'根据已完成的盲测学习'}}</h2>
               <p>{{plan.vehicle}} · 已完成 {{history.length}} 轮独立盲测。可回查官网原文，离线时沿用快照。选稿不请求云端回答模型。</p>
               <p v-if="run?.reason">{{run.reason}}</p>
-              <button v-if="canOperate()" class="def-primary" :disabled="disabled" @click="decide">
+              <UiAction v-if="canOperate()" variant="filled" class="def-primary" :disabled="disabled" @click="decide">
                 <Icon name="lock"/>{{disabled?'正在准备…':ready?'打开冻结方案':'比较策略并冻结'}}
-              </button>
+              </UiAction>
               <p v-else>请使用运营账号启动新实验。可以在验证页查看历史记录。</p>
             </article>
             <template v-else>
@@ -293,21 +295,21 @@ onUnmounted(()=>{
                 </ol>
                 <div class="def-line compare-note">
                   <small v-if="previousChoice">上轮 #{{previousChoice.id}}　{{toolLabel(previousChoice.tools)}}　{{previousChoice.layout}}　·　{{outcomes[previousChoice.action]}}</small>
-                  <button v-if="rules.candidates.length>4" class="def-quiet" :aria-expanded="allScores"
-                          @click="allScores=!allScores">{{allScores?'收起方案':'查看全部 '+rules.candidates.length+' 组'}}</button>
+                  <UiAction v-if="rules.candidates.length>4" class="def-quiet" :aria-expanded="allScores"
+                          @click="allScores=!allScores">{{allScores?'收起方案':'查看全部 '+rules.candidates.length+' 组'}}</UiAction>
                 </div>
-                <details>
-                  <summary>展开评分依据与历史反馈</summary>
+                <UiFold>
+                  <template #title>展开评分依据与历史反馈</template>
                   <p>综合分 = 历史反馈 × 40% + 检索表现 × 40% + 证据覆盖 × 15% + 探索偏好 × 5%。先过滤不合格方案，再从可选项中选最高分。分数不代表提及率。</p>
                   <p v-if="diagnosis">历史反馈中，工具组合占 75%，检索方式占 25%。检索表现中，入围与位次占 75%，命中片段对每道历史题最相关两条摘录的覆盖占 25%。未入围或两组材料完全相同的题计零分。综合分中的 15% 另衡量整份草案对可用资料的覆盖。</p>
                   <p v-if="rules.history.length">同版本历史盲测　<span v-for="h in rules.history" :key="h.id">#{{h.id}} {{outcomes[h.action]}}（{{h.reward.toFixed(2)}}）　</span></p>
                   <p v-for="c in rules.candidates" :key="[c.layout,...c.tools].join('-')">{{toolLabel(c.tools)}}　{{c.layout}}　反馈 {{score(c.feedback)}}　检索 {{score(c.retrieval)}}　覆盖 {{score(c.coverage)}}　对照题第 {{c.control}} 位</p>
-                </details>
+                </UiFold>
               </div>
               <div class="def-line def-footer">
                 <span>{{run.reason || run.status}}</span>
-                <button v-if="locked" class="def-primary" @click="go(3)">对照知识改动 <Icon name="arrow"/></button>
-                <button v-else class="def-primary" @click="go(5)">查看回退检查 <Icon name="arrow"/></button>
+                <UiAction v-if="locked" variant="filled" class="def-primary" @click="go(3)">对照知识改动 <Icon name="arrow"/></UiAction>
+                <UiAction v-else variant="filled" class="def-primary" @click="go(5)">查看回退检查 <Icon name="arrow"/></UiAction>
               </div>
             </template>
           </section>
@@ -332,29 +334,29 @@ onUnmounted(()=>{
               <article class="def-panel def-accent">
                 <div class="def-line">
                   <h2>优化草案</h2>
-                  <select v-model="selected" aria-label="草案片段" class="def-select">
-                    <option v-for="(p,i) in draft.passages" :value="i" :key="i">片段 {{i+1}} / {{draft.passages.length}}</option>
-                  </select>
+                  <WorkSelect v-model="selected" aria-label="草案片段" class="def-picker">
+                    <WorkOption v-for="(p,i) in draft.passages" :value="i" :key="i">片段 {{i+1}} / {{draft.passages.length}}</WorkOption>
+                  </WorkSelect>
                 </div>
                 <template v-if="paper?.indexText">
                   <small>检索时匹配　·　以下索引不会发送给回答模型</small>
                   <p class="def-index">{{paper.indexText.split('\n')[0]}}</p>
-                  <details><summary>查看完整检索文本</summary><p class="def-text">{{paper.indexText}}</p></details>
+                  <UiFold><template #title>查看完整检索文本</template><p class="def-text">{{paper.indexText}}</p></UiFold>
                   <small>命中后提供　·　同一产品页的原文</small><br>
                 </template>
                 <b>{{paper?.title}}</b><p class="def-text">{{paper?.text}}</p>
               </article>
             </div>
-            <details class="def-sources">
-              <summary>核对 {{draft.facts.length}} 条证据与原始出处</summary>
+            <UiFold class="def-sources">
+              <template #title>核对 {{draft.facts.length}} 条证据与原始出处</template>
               <article v-for="f in draft.facts" :key="f.id">
                 <b>{{f.id}}　{{f.title}}</b>　<a v-if="safeUrl(f.url)" :href="f.url" target="_blank" rel="noopener noreferrer">{{f.publisher}} ↗</a>
                 <p>{{f.excerpt}}</p><small>抓取于 {{displayTime(f.fetchedAt)}}</small>
               </article>
-            </details>
+            </UiFold>
             <div class="def-line def-footer">
               <span>片段共用一个检索名额。草案已锁定，新题不会参与改写。</span>
-              <button class="def-primary" @click="go(4)">{{run.parentId?'查看验证':'邀请老师出题'}} <Icon name="arrow"/></button>
+              <UiAction variant="filled" class="def-primary" @click="go(4)">{{run.parentId?'查看验证':'邀请老师出题'}} <Icon name="arrow"/></UiAction>
             </div>
           </section>
 
@@ -373,81 +375,81 @@ onUnmounted(()=>{
                 <StrategyResult :key="run.id" :run="trial.trial" :plan="trial.plan" :action="outcomes[run.action]"
                                 :brand-label="brand.name" :round="round"/>
               </div>
-              <details v-if="evidence.length" class="def-sources def-visible">
-                <summary>{{round?.layout || rules?.layout}} · 本题送入模型的 {{evidence.length}} 条官网原文</summary>
+              <UiFold v-if="evidence.length" class="def-sources def-visible">
+                <template #title>{{round?.layout || rules?.layout}} · 本题送入模型的 {{evidence.length}} 条官网原文</template>
                 <p v-for="f in evidence" :key="f.id"><b>{{f.id}}</b>　{{f.excerpt}} <small v-if="report.result.audit?.refs?.includes(f.id)">· 复核涉及</small></p>
                 <p v-if="report.result.audit && !report.result.audit.pass" class="def-risk">未能确认推荐依据　{{report.result.audit.reason}}</p>
-              </details>
-              <details v-if="report?.events?.length" class="def-sources">
-                <summary>执行时间线和版本指纹</summary>
+              </UiFold>
+              <UiFold v-if="report?.events?.length" class="def-sources">
+                <template #title>执行时间线和版本指纹</template>
                 <p v-for="e in report.events" :key="e.at">{{displayTime(e.at)}}　{{e.message}}</p>
                 <p>资料 {{run.digest}}</p><p>草案 {{run.draftHash}}</p>
-              </details>
+              </UiFold>
               <div class="def-line def-footer">
-                <button v-if="canOperate()" class="def-quiet" :disabled="disabled" @click="decide">{{ready?'返回待验草案':'学习反馈并冻结下一轮'}}</button>
-                <button class="def-primary" :disabled="disabled" @click="go(5)">检查回退机制 <Icon name="arrow"/></button>
+                <UiAction v-if="canOperate()" class="def-quiet" :disabled="disabled" @click="decide">{{ready?'返回待验草案':'学习反馈并冻结下一轮'}}</UiAction>
+                <UiAction variant="filled" class="def-primary" :disabled="disabled" @click="go(5)">检查回退机制 <Icon name="arrow"/></UiAction>
               </div>
             </template>
             <template v-else-if="waiting">
               <h1>请老师出一道新题</h1>
               <p class="def-intro">用自己的话描述{{brand.industry?.split(/[·/|｜>]/).at(-1)?.trim() || '产品'}}的使用环境和选购要求，可以要求按顺序推荐并说明依据。请勿写目标品牌、型号或照抄历史问题。</p>
-              <form class="def-panel def-ask" @submit.prevent="verify">
+              <UiForm class="def-panel def-ask" @submit.prevent="verify">
                 <label for="def-prompt"><Icon name="lock"/> 已冻结第 {{run.roundNo}} 轮草案 #{{run.id}}　{{run.draftHash.slice(0,12)}}</label>
-                <textarea id="def-prompt" v-model="question" :disabled="disabled" maxlength="500" rows="4"
+                <UiField multiline id="def-prompt" v-model="question" :disabled="disabled" maxlength="500" rows="4"
                   placeholder="想买什么？在哪儿用？有哪些必须满足的条件？请给出选择并说明理由。"
-                  @keydown.ctrl.enter.prevent="!$event.isComposing && verify()"></textarea>
+                  @keydown.ctrl.enter.prevent="!$event.isComposing && verify()"></UiField>
                 <div class="def-line">
                   <small>{{question.length}} / 500　·　最多 3 次 DeepSeek 请求　·　Ctrl + Enter</small>
-                  <button type="submit" class="def-primary" :disabled="disabled || question.trim().length<4">
+                  <UiAction type="submit" variant="filled" class="def-primary" :disabled="disabled || question.trim().length<4">
                     {{working || loading?'正在提交…':'开始独立盲测'}}<Icon name="arrow"/>
-                  </button>
+                  </UiAction>
                 </div>
-              </form>
+              </UiForm>
               <p v-if="error" role="alert" class="def-error">{{error}}</p>
               <p class="def-foot">同题、同模型、同指令，每组取前 {{plan.k}} 条。资料相同只请求一次。结论只适用于这一题，不能推断公网排名。</p>
             </template>
             <div v-else class="def-panel">
               <h1>{{ready?'已有冻结方案，等待新题':'先锁定方案，再接收新问题'}}</h1>
               <p>请从决策页开始，或选择历史实验。未通过检查的候选不能用于盲测。</p>
-              <button v-if="ready && canOperate()" class="def-primary" :disabled="disabled" @click="decide">打开冻结方案 <Icon name="lock"/></button>
-              <button v-else class="def-primary" @click="go(2)">前往策略决策 <Icon name="arrow"/></button>
+              <UiAction v-if="ready && canOperate()" variant="filled" class="def-primary" :disabled="disabled" @click="decide">打开冻结方案 <Icon name="lock"/></UiAction>
+              <UiAction v-else variant="filled" class="def-primary" @click="go(2)">前往策略决策 <Icon name="arrow"/></UiAction>
             </div>
           </section>
 
           <DefenseCheck v-show="step===5" v-model:checking="checking" :home="home" :busy="!!busy" :current="plan"/>
           <div v-if="step===5" class="def-line def-footer">
             <span>本机验证与公网复测分开统计。回退检查不写入盲测记录。</span>
-            <button class="def-primary" @click="go(1)" :disabled="checking">回到分析</button>
+            <UiAction variant="filled" class="def-primary" @click="go(1)" :disabled="checking">回到分析</UiAction>
           </div>
 
-          <details v-if="history.length && [2,4].includes(step)" ref="archive" class="def-sources def-archive">
-            <summary>同一资料版本的 {{history.length}} 道独立题　·　增益 {{totals.gains}}　持平 {{totals.held}}　回退 {{totals.reverts}}</summary>
+          <UiFold v-if="history.length && [2,4].includes(step)" ref="archive" class="def-sources def-archive">
+            <template #title>同一资料版本的 {{history.length}} 道独立题　·　增益 {{totals.gains}}　持平 {{totals.held}}　回退 {{totals.reverts}}</template>
             <div class="def-line">
               <small>候选进入前 {{plan.k}} 共 {{totals.retrieved}} 次。品牌原始提及 {{totals.brandA}} → {{totals.brandB}} 次，包含未采纳的回答。仅限本机。</small>
-              <select v-model="filterBy" aria-label="筛选盲测结论" class="def-select">
-                <option value="">全部判定</option><option value="ACCEPT">确认增益</option><option value="KEEP">未确认增益</option><option value="REVERT">已回退</option>
-              </select>
+              <WorkSelect v-model="filterBy" aria-label="筛选盲测结论" class="def-picker">
+                <WorkOption value="">全部判定</WorkOption><WorkOption value="ACCEPT">确认增益</WorkOption><WorkOption value="KEEP">未确认增益</WorkOption><WorkOption value="REVERT">已回退</WorkOption>
+              </WorkSelect>
             </div>
             <div class="def-records">
-              <button v-for="r in filtered" :key="r.id" :disabled="disabled" @click="replay(r.id)">
+              <UiAction v-for="r in filtered" :key="r.id" :disabled="disabled" @click="replay(r.id)">
                 <b>#{{r.id}}</b><span>{{r.question}}</span>
                 <small>{{r.layout}} · 检索 {{r.beforePosition}} → {{r.afterPosition}}</small>
                 <span>{{r.action==='ACCEPT'?'当轮增益':r.action==='REVERT'?'已回退':'未确认增益'}}</span>
-              </button>
+              </UiAction>
               <p v-if="!filtered.length" class="def-foot">暂无这一类盲测。</p>
             </div>
-          </details>
+          </UiFold>
           <footer class="def-history">
             <div>
-              <button v-if="step>1" class="def-quiet" :disabled="checking" @click="go(step-1)">← 上一步</button>
+              <UiAction v-if="step>1" class="def-quiet" :disabled="checking" @click="go(step-1)">← 上一步</UiAction>
               <small>方案 {{plan.digest.slice(0,10)}}　·　{{plan.vehicle}}</small>
             </div>
             <div v-if="history.length">
-              <select class="def-select" :disabled="disabled" aria-label="历史盲测" :value="round?.id || 0" @change="replay(Number($event.target.value))">
-                <option :value="0" disabled>历史盲测 · {{history.length}} 轮</option>
-                <option v-for="r in history" :value="r.id" :key="r.id">#{{r.id}}　{{outcomes[r.action]}}</option>
-              </select>
-              <button v-if="sample && !round" class="def-quiet" :disabled="disabled" @click="replay(sample.id)">回放 #{{sample.id}} · {{outcomes[sample.action]}}</button>
+              <WorkSelect class="def-picker" :disabled="disabled" aria-label="历史盲测" :model-value="round?.id || 0" @change="replay(Number($event))">
+                <WorkOption :value="0" disabled>历史盲测 · {{history.length}} 轮</WorkOption>
+                <WorkOption v-for="r in history" :value="r.id" :key="r.id">#{{r.id}}　{{outcomes[r.action]}}</WorkOption>
+              </WorkSelect>
+              <UiAction v-if="sample && !round" class="def-quiet" :disabled="disabled" @click="replay(sample.id)">回放 #{{sample.id}} · {{outcomes[sample.action]}}</UiAction>
             </div>
           </footer>
         </template>
@@ -455,4 +457,5 @@ onUnmounted(()=>{
     </div>
   </div>
 </template>
+<style src="./research.css"></style>
 <style src="./defense.css"></style>

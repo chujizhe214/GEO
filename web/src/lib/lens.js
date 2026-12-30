@@ -2,7 +2,7 @@ import vertex from './lens.vert?raw'
 import fragment from './lens.frag?raw'
 
 // Geometry is in a 1136 × 1024 orthographic view, centered at (0, 0).
-// Each row is [x, y, radius, roll, sin(elevation), half rim height, blue density].
+// Each row is [x, y, radius, roll, sin(elevation), half rim height, optical density].
 const lenses = [
   [-96, -410, 147, -.296, .203, .031, .05],
   [-84, -319, 280, -.333, .172, .025, .15],
@@ -44,7 +44,7 @@ function lensPose(i, phase, pointerX, pointerY, hover, wave) {
     x: x + 14*drift + 7*lift + pointerX*(23 - k*10 + near*12),
     y: cy < top+16 ? top + 16*Math.exp((cy-top-16)/16) : cy,
     roll, tilt:elevation,
-    light: .076*Math.sin(phase*3 + .76*k) + bank*1.48 - pointerX*.26 + k*.032 + .065*response,
+    light: .12*Math.sin(phase*3 + .76*k) + bank*1.48 - pointerX*.26 + k*.032 + .065*response,
     radius:size, rim, density, near
   }
 }

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /GEO/
+Sitemap: https://chujizhe214.github.io/GEO/sitemap.xml

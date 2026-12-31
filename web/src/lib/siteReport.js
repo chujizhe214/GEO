@@ -1,4 +1,4 @@
-import { displayTime } from './format'
+import { displayTime } from './format.js'
 
 export const model = mode => mode === 'qwen-native' ? '千问' : 'DeepSeek'
 export const stage = x => x === 'before' ? '发布前' : x === 'after' ? '发布后' : '追踪 ' + x.slice(6)

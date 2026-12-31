@@ -4,7 +4,7 @@
 
 ## 现状
 
-- 远端仓库：`https://github.com/chujizhe214/QMZY.git`（公开）
+- 远端仓库：`https://github.com/chujizhe214/GEO.git`（公开）
 - 我的 GitHub 账号：`chujizhe214`
 - 我的本地仓库：`C:/Users/26501/Desktop/GEO/QMZY`
 - 已创建的分支：`feature/chujizhe214-dev`（远端已存在，已建立跟踪）

@@ -140,43 +140,46 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\db\restore-demo-db.ps1
 
 ### Q1. 启动报 `pg_ctl: server did not start in time`
 
-PostgreSQL 上次非正常退出时，实例需要做崩溃恢复 + fsync 同步整个数据目录，在 Windows 上
-可能超过 30 秒。脚本已把等待上限设为 300 秒，若仍失败：
-
-```powershell
-# 清理残留的 pid 文件后重试
-Remove-Item "$env:USERPROFILE\QMZY-GEO\postgres-data\postmaster.pid" -Force -ErrorAction SilentlyContinue
-powershell -NoProfile -ExecutionPolicy Bypass -File .\start-demo.ps1 -DatabaseOnly
-```
+非正常退出后，PostgreSQL 可能需要时间恢复。启动脚本最多等待 300 秒。若仍超时，先看第八节对应的数据库日志，检查磁盘空间、数据目录权限以及端口占用。恢复过程中不要重复启动实例。
 
 ### Q2. 提示 `another server might be running`
 
-同样是残留 `postmaster.pid`。脚本会自动检测并清理（见 Q1）。
-
-### Q3. 端口 8080 / 8082 被占用
+先检查对应实例是否已运行。以下示例检查真实工作台。普通演示和答辩模式应去掉路径中的 `real\`。
 
 ```powershell
-Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object OwningProcess
-# 确认是自己的进程后再停
-Stop-Process -Id <PID>
+$root = if ($env:GEO_DEMO_DATA) { $env:GEO_DEMO_DATA } else { Join-Path $env:USERPROFILE 'QMZY-GEO' }
+pg_ctl.exe status -D (Join-Path $root 'real\postgres-data')
 ```
+
+如果命令不在 PATH 中，请使用第 3.1 节找到的 PostgreSQL 安装目录下的 `bin\pg_ctl.exe`。不要手动删除 `postmaster.pid`。启动脚本在端口未就绪时会检查记录的进程是否仍存在。
+
+### Q3. 端口被占用
+
+```powershell
+Get-NetTCPConnection -LocalPort 8080,8082,8085,15432,15438 -State Listen -ErrorAction SilentlyContinue |
+    Select-Object LocalPort, OwningProcess
+```
+
+如果目标工作台的健康检查已经通过，直接访问对应地址。需要重启时，先确认程序归属，再回到原启动窗口按 `Ctrl + C` 停止应用。
 
 ### Q4. 页面打开了但数据是空的
 
-说明当前是**未配置密钥、无演示样本**的状态。用第五节还原演示库，或直接点「立即采集」。
+先核对工作区端口、品牌和统计周期。新建的真实工作台可能只有监测问题，尚无回答。请在「中立监测」查看采集状态，确认费用后再采集。仅在需要恢复演示数据时参考第五节。
 
 ### Q5. 前端样式错乱 / 白屏
 
 浏览器缓存了旧的构建产物，按 `Ctrl + F5` 强制刷新。
 
-### Q6. 想从零重建数据库
+### Q6. 想用空白环境重新演示
+
+先停止原演示应用，确认旧 PostgreSQL 实例已正常关闭、15432 端口已释放。在新的 PowerShell 窗口指定未使用的数据根目录，保留旧目录和备份。
 
 ```powershell
-# 停掉服务后，删掉数据目录即可，脚本会自动重建并重新灌入种子数据
-Remove-Item "$env:USERPROFILE\QMZY-GEO\postgres-data" -Recurse -Force
+$env:GEO_DEMO_DATA = Join-Path $env:USERPROFILE ('QMZY-Demo-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+.\start-server.cmd
 ```
 
-> 注意：这条命令会**清空该实例内的全部数据**，其中包含真实采集的回答。请先确认已导出备份。
+新目录会初始化普通演示数据。切回原目录前，先正常停止新实例，再从原环境启动。不同目录不能共用一个正在运行的 PostgreSQL 端口。
 
 ---
 

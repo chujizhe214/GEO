@@ -11,11 +11,24 @@
 |---|---|---|---|
 | JDK | **21 或以上**（实测 25.0.2 可用） | 编译运行后端 | `java -version` |
 | Maven | 3.9 或以上 | 拉依赖、启动 Spring Boot | `mvn -v` |
-| Node.js | 18 或以上（实测可用） | 构建 Vue 前端 | `node -v` |
+| Node.js | 18 或以上（实测可用） | 构建 Vue 前端、运行单元测试 | `node -v` |
 | PostgreSQL | 17（本机路径需指向其 `bin`） | 数据存储 | `psql --version` |
 
-> Node.js **只用于构建前端**。仓库里已包含构建产物（`server/src/main/resources/static/`），
-> 所以即使不装 Node，只跑后端也能正常打开页面。脚本检测到 Node 时会自动重新构建。
+> 仓库已包含前端产物（`server/src/main/resources/static/`）。使用这些文件启动服务时无需 Node.js。脚本检测到 npm 时默认重新构建。
+
+### 前端回归检查（可选）
+
+在项目根目录使用 Node.js 22 运行以下命令。测试使用本地样例，覆盖信源稳定性、渠道分类和产品站报告导出，无需启动数据库、登录账号或调用模型。
+
+```powershell
+# 运行全部前端单元测试
+npm --prefix web test
+
+# 只检查产品站报告
+node --test web/test/siteReport.test.js
+```
+
+若测试失败，查看输出中标为 `not ok` 的用例和断言。页面交互与后端集成仍需单独验收。
 
 ---
 

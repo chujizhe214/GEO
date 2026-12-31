@@ -1,7 +1,7 @@
 # 知域 GEO · 本地运行说明（RUN.md）
 
 本文档说明如何在一台**未配置过的 Windows 机器**上，从零把项目跑起来。
-按顺序执行即可，不依赖任何外部服务（数据库会由脚本自动创建）。
+启动脚本会创建本地数据库。首次下载依赖需要联网，使用云端模型也需要联网并可能产生费用。
 
 ---
 
@@ -22,7 +22,8 @@
 ## 二、目录结构
 
 ```
-QMZY/
+GEO/
+├── start-real.cmd            ← 真实工作台（端口 8085）
 ├── start-server.cmd          ← Windows 下双击这个（普通演示模式，端口 8080）
 ├── start-defense.cmd         ← 答辩/精简模式（端口 8082，隐藏样例功能页）
 ├── start-demo.ps1            ← 脚本本体，PowerShell 入口
@@ -46,8 +47,7 @@ QMZY/
 
 ### 3.1 准备 PostgreSQL
 
-脚本需要一个 PostgreSQL 的 `bin` 目录来**自建**演示实例（端口 15432，不影响你系统里已有的
-PostgreSQL 实例）。它会按以下顺序寻找：
+启动脚本需要 PostgreSQL 的 `bin` 目录来管理本机实例。脚本按以下顺序查找该目录。
 
 1. 环境变量 `GEO_PG_BIN` 指向的目录
 2. `PATH` 里的 `pg_ctl.exe`
@@ -59,24 +59,25 @@ PostgreSQL 实例）。它会按以下顺序寻找：
 $env:GEO_PG_BIN = "D:\PostgreSQL17\bin"
 ```
 
-### 3.2 启动
+### 3.2 选择工作区并启动
 
-双击 **`start-server.cmd`**（普通模式）或 **`start-defense.cmd`**（答辩模式）。
+在项目根目录双击对应脚本，看到 `Started GeoDemoApplication` 后打开同一行的地址。
 
-首次启动会做三件事，**请耐心等待 1~3 分钟**：
+| 工作区 | 启动脚本 | 浏览器入口 | PostgreSQL 端口与库名 |
+|---|---|---|---|
+| 真实工作台 | `start-real.cmd` | [8085 首页](http://127.0.0.1:8085/#/home) | 15438 / `postgres` |
+| 普通演示 | `start-server.cmd` | [8080 首页](http://127.0.0.1:8080/#/home) | 15432 / `postgres` |
+| 答辩精简 | `start-defense.cmd` | [8082 首页](http://127.0.0.1:8082/#/home) | 15432 / `qmzy_defense` |
 
-1. 在 `%USERPROFILE%\QMZY-GEO\postgres-data` 初始化一个独立 PostgreSQL 实例（端口 **15432**）
-2. 执行 `npm install` + `npm run build` 构建前端
-3. Maven 拉依赖、编译并启动 Spring Boot
+真实工作台使用独立的数据目录，不自动填充演示样本。新电脑请先阅读[真实工作台说明](REAL.md)，按需准备中文向量模型。切换端口不会迁移已有记录。
 
-看到这两行就算成功：
+首次启动会按需安装前端依赖、构建前端、初始化数据库，再由 Maven 启动 Spring Boot。若只想使用仓库已提交的前端文件，可在项目根目录运行以下命令。
 
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start-demo.ps1 -Real -SkipWebBuild
 ```
-演示数据库已就绪。数据目录 C:\Users\26501\QMZY-GEO\postgres-data
-Started GeoDemoApplication in 4.x seconds
-```
 
-然后浏览器打开 **`http://127.0.0.1:8080`**（答辩模式为 **8082**）。
+在另一个 PowerShell 窗口运行 `(Invoke-RestMethod http://127.0.0.1:8085/api/health).status`，返回 `ok` 表示应用已响应。使用其他模式时替换为对应端口。
 
 ### 3.3 停止
 
@@ -181,12 +182,13 @@ Remove-Item "$env:USERPROFILE\QMZY-GEO\postgres-data" -Recurse -Force
 
 ## 八、端口与数据位置速查
 
-| 项 | 位置 / 端口 |
-|---|---|
-| 演示数据库端口 | 15432（与系统 PostgreSQL 互不干扰） |
-| 数据目录 | `%USERPROFILE%\QMZY-GEO\postgres-data` |
-| 数据库密码 | `%USERPROFILE%\QMZY-GEO\postgres.local` |
-| 引擎密钥 | `%USERPROFILE%\.geodemo\engine-keys.properties` |
-| 应用日志 | 启动窗口内输出（Spring Boot 标准输出） |
-| 数据库日志 | `%USERPROFILE%\QMZY-GEO\postgres.log` |
-| 答辩库名 | `qmzy_defense`（普通模式用 `postgres`） |
+默认根目录为 `%USERPROFILE%\QMZY-GEO`。若设置了 `GEO_DEMO_DATA`，请以该变量指定的路径为根目录。
+
+| 项 | 普通演示与答辩精简 | 真实工作台 |
+|---|---|---|
+| 数据库端口 | 15432 | 15438 |
+| 数据目录 | `postgres-data` | `real\postgres-data` |
+| 数据库密码文件 | `postgres.local` | `real\postgres.local` |
+| 数据库日志 | `postgres.log` | `real\postgres.log` |
+
+应用日志输出在启动窗口。引擎密钥默认保存在 `%USERPROFILE%\.geodemo\engine-keys.properties`。

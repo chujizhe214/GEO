@@ -1,6 +1,6 @@
 # GitHub 连接说明
 
-仓库：`https://github.com/chujizhe214/QMZY.git`（公开仓库）
+仓库：`https://github.com/chujizhe214/GEO.git`（公开仓库）
 本地路径：`C:/Users/26501/Desktop/GEO/QMZY`
 
 ## 1. 网络现状（重要）
@@ -26,7 +26,7 @@ GitHub 主站 `github.com` 返回 **502 Bad Gateway**，导致 `git clone` / `gi
 - `git config --global http.sslVerify false`
 - `git config --global http.https://github.com.proxy ""` 等若干项 —— 对 GitHub 各域名
   显式清空代理，强制直连
-- 仓库 `origin` 已设为 SSH 地址：`git@github.com:chujizhe214/QMZY.git`
+- 仓库 `origin` 已设为 SSH 地址：`git@github.com:chujizhe214/GEO.git`
 
 ## 2. 首次使用需要你做一步：注册 SSH 公钥
 
@@ -64,12 +64,16 @@ git status        # 查看状态
 git log --oneline # 查看历史
 ```
 
-当前仓库状态：
+在已有的克隆中运行 `git remote -v` 查看远端。若仍指向旧名 `QMZY`，根据原来的连接方式选择一条命令更新地址，保留现有本地目录。
 
-- 分支：`main`，与 `origin/main` 一致
-- HEAD：`0a61303 feat: add Spring Boot + PostgreSQL backend and wire frontend to REST APIs`
-- 提交数：3（`0a61303` / `8956eec` / `37f3633`）
-- 跟踪文件：38 个
+```bash
+# HTTPS
+git remote set-url origin https://github.com/chujizhe214/GEO.git
+# SSH
+git remote set-url origin git@github.com:chujizhe214/GEO.git
+```
+
+运行 `git ls-remote --symref origin HEAD` 确认默认分支和最新提交。
 
 ## 4. 兜底方案：HTTPS 直连重试
 
@@ -78,7 +82,7 @@ git log --oneline # 查看历史
 ```bash
 NO_PROXY="github.com,*.github.com,api.github.com,codeload.github.com,raw.githubusercontent.com,objects.githubusercontent.com" \
 no_proxy="github.com,*.github.com,api.github.com,codeload.github.com,raw.githubusercontent.com,objects.githubusercontent.com" \
-git clone https://github.com/chujizhe214/QMZY.git
+git clone https://github.com/chujizhe214/GEO.git
 ```
 
 ## 5. 备用下载通道（无需认证）
@@ -86,6 +90,6 @@ git clone https://github.com/chujizhe214/QMZY.git
 代理下 `codeload.github.com` 可直接下载归档，适合只要代码文件、不需要 git 历史的场景：
 
 ```bash
-curl -sL -o qmzy.tar.gz "https://codeload.github.com/chujizhe214/QMZY/tar.gz/refs/heads/main"
-tar -xzf qmzy.tar.gz
+curl -sL -o geo.tar.gz "https://codeload.github.com/chujizhe214/GEO/tar.gz/refs/heads/main"
+tar -xzf geo.tar.gz
 ```

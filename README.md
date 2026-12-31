@@ -29,7 +29,7 @@
 
 # 知域 GEO · 中期答辩版本
 
-知域 GEO 是生成式引擎优化平台。前端是 Vue 3 单页应用（Vue Router + Vite），后端使用 Java 21+、Spring Boot、Spring Security 和 PostgreSQL。构建产物写入 `server/src/main/resources/static`，由后端直接托管。当前版本支持监控问题配置、稿件审核与内部发布工单，以及基于演示数据的 知域 Agent。项目需求以外层 `GEO` 文件夹中的需求说明书和中期答辩要求为依据，代码继续在 GitHub 的 `chujizhe214/QMZY` 协作。
+知域 GEO 是生成式引擎优化平台。前端是 Vue 3 单页应用（Vue Router + Vite），后端使用 Java 21+、Spring Boot、Spring Security 和 PostgreSQL。构建产物写入 `server/src/main/resources/static`，由后端直接托管。当前版本支持监控问题配置、稿件审核与内部发布工单，以及基于演示数据的 知域 Agent。项目需求以外层 `GEO` 文件夹中的需求说明书和中期答辩要求为依据，代码继续在 GitHub 的 `chujizhe214/GEO` 协作。
 
 ## 中期答辩启动入口
 
